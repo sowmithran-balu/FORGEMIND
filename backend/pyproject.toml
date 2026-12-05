@@ -1,0 +1,9 @@
+[project]
+name = "forgemind-engine"
+version = "0.1.0"
+description = "FORGEMIND Multi-Agent Orchestration, Truth Engine, Experience Memory, Graph, Research, Domain Packs, and Security Backend"
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]

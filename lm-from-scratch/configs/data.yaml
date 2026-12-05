@@ -1,0 +1,10 @@
+block_size: 256
+batch_size: 32
+split: 0.8
+seed: 1337
+num_workers: 0
+tokenizer_name: gpt2
+custom_tokenizer_dir: models/tokenizers
+raw_dir: data/raw
+processed_dir: data/processed
+outputs_dir: outputs/plots

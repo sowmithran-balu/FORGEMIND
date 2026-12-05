@@ -1,0 +1,35 @@
+# FORGEMIND Hybrid Intelligence Stack Configuration
+providers:
+  gemini:
+    type: gemini
+    model: gemini-3-flash-preview
+    planner_model: gemini-3.1-pro-preview
+    api_key_env: GEMINI_API_KEY
+  local_instruct:
+    type: local_instruct
+    base_model: Qwen/Qwen2.5-Coder-0.5B-Instruct
+    adapter_dir: lm-from-scratch/models/lora_antigravity
+  local_gpt:
+    type: local_gpt
+    checkpoint_path: lm-from-scratch/models/checkpoints/latest.pt
+  mock:
+    type: mock
+
+routing:
+  planning:
+    primary: gemini
+    fallback: [local_instruct, local_gpt, mock]
+    preference: quality
+  codegen:
+    primary: gemini
+    fallback: [local_instruct, local_gpt, mock]
+    preference: quality
+  review:
+    primary: gemini
+    fallback: [local_instruct, local_gpt, mock]
+    preference: quality
+    model_override: gemini-3.1-pro-preview
+  docs:
+    primary: gemini
+    fallback: [local_instruct, local_gpt, mock]
+    preference: latency

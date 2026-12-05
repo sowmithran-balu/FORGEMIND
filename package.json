@@ -1,0 +1,48 @@
+{
+  "name": "forgemind",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FORGEMIND — BUILD. CHALLENGE. LEARN. EVOLVE. Engineering Workspace",
+  "main": "electron/main.cjs",
+  "scripts": {
+    "dev": "concurrently -k \"vite --port 5173 --strictPort\" \"wait-on http://localhost:5173 && node electron/launch.cjs\"",
+    "dev:renderer": "vite --port 5173 --strictPort",
+    "dev:electron": "node electron/launch.cjs",
+    "engine": "backend\\.venv\\Scripts\\uvicorn.exe forgemind_engine.api:app --app-dir backend --host 127.0.0.1 --port 8787",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "start": "vite build && node electron/launch.cjs --prod",
+    "test": "vitest run",
+    "test:python": "backend\\.venv\\Scripts\\pytest.exe backend/tests -v"
+  },
+  "dependencies": {
+    "@fontsource/inter": "^5.3.0",
+    "@fontsource/jetbrains-mono": "^5.3.0",
+    "@google/genai": "^3.6.1",
+    "@monaco-editor/react": "^4.7.0",
+    "@xterm/addon-fit": "^0.10.0",
+    "@xterm/addon-search": "^0.16.0",
+    "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/xterm": "^5.5.0",
+    "dotenv": "^18.0.10",
+    "emmet-monaco-es": "^5.7.0",
+    "lucide-react": "^0.487.0",
+    "monaco-editor": "^0.52.2",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.1.3",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "electron": "^35.1.5",
+    "tailwindcss": "^4.1.3",
+    "typescript": "^5.8.2",
+    "vite": "^6.2.4",
+    "vitest": "^3.1.1",
+    "wait-on": "^8.0.3"
+  }
+}
