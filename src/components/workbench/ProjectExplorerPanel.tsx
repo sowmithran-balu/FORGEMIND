@@ -24,6 +24,7 @@ import type {
   WorkspaceSearchFileGroup,
 } from '../../types/forgemind';
 import { runStreamingWorkspaceSearch } from '../../services/workspaceSearchService';
+import { validateFsEntryName } from '../../utils/entryNameValidator';
 import { FileTypeIcon } from '../common/FileTypeIcon';
 import { extractDocumentSymbols } from '../../utils/symbols';
 
@@ -67,6 +68,15 @@ interface ProjectExplorerPanelProps {
   onCreateEntry: (parentPath: string, name: string, kind: 'file' | 'directory') => Promise<void>;
   onRenameEntry: (oldPath: string, newName: string) => Promise<void>;
   onDeleteEntry: (targetPath: string) => Promise<void>;
+  extraRoots?: Array<{ rootPath: string; name: string; tree: FileNode[] }>;
+  onLoadDirChildren?: (rootPath: string, dirPath: string) => Promise<void>;
+  onMoveOrCopyEntry?: (sourcePath: string, destDirPath: string, mode: 'move' | 'copy') => Promise<void>;
+  onDropExternalPaths?: (paths: string[], destDirPath: string) => Promise<void>;
+  onRevealInExplorer?: (targetPath: string) => Promise<void>;
+  onOpenInTerminal?: (dirPath: string) => void;
+  onOpenFolder?: () => void;
+  onOpenRecent?: () => void;
+  onSelectedDirChange?: (dirPath: string) => void;
 }
 
 export const ProjectExplorerPanel: React.FC<ProjectExplorerPanelProps> = ({
@@ -87,6 +97,15 @@ export const ProjectExplorerPanel: React.FC<ProjectExplorerPanelProps> = ({
   onCreateEntry,
   onRenameEntry,
   onDeleteEntry,
+  extraRoots = [],
+  onLoadDirChildren,
+  onMoveOrCopyEntry,
+  onDropExternalPaths,
+  onRevealInExplorer,
+  onOpenInTerminal,
+  onOpenFolder,
+  onOpenRecent,
+  onSelectedDirChange,
 }) => {
   const [sidebarMode, setSidebarMode] = useState<'files' | 'search'>('files');
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -210,8 +229,19 @@ export const ProjectExplorerPanel: React.FC<ProjectExplorerPanelProps> = ({
   const [confirmDeleteNode, setConfirmDeleteNode] = useState<FileNode | null>(null);
   const [showOutline, setShowOutline] = useState(true);
   const [showTimeline, setShowTimeline] = useState(false);
-  const [showIgnoredDirs, setShowIgnoredDirs] = useState(false);
+  const [showIgnoredDirs, setShowIgnoredDirs] = useState(true);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [selectedNode, setSelectedNode] = useState<FileNode | null>(null);
+  const [clipboardNode, setClipboardNode] = useState<FileNode | null>(null);
+  const [draggedPath, setDraggedPath] = useState<string | null>(null);
+  const [contextMenu, setContextMenu] = useState<{ x: number; y: number; node: FileNode } | null>(null);
+
+  useEffect(() => {
+    if (!contextMenu) return;
+    const close = () => setContextMenu(null);
+    window.addEventListener('click', close);
+    return () => window.removeEventListener('click', close);
+  }, [contextMenu]);
 
   const symbols = useMemo(
     () => extractDocumentSymbols(activeTabContent, activeTabLanguage),
@@ -226,8 +256,13 @@ export const ProjectExplorerPanel: React.FC<ProjectExplorerPanelProps> = ({
     return map;
   }, [gitStatus.files]);
 
-  const toggleDir = (dirPath: string) => {
-    setExpandedDirs((prev) => ({ ...prev, [dirPath]: !prev[dirPath] }));
+  const toggleDir = (dirPath: string, rootOwner = workspacePath, node?: FileNode) => {
+    const nextOpen = !expandedDirs[dirPath];
+    setExpandedDirs((prev) => ({ ...prev, [dirPath]: nextOpen }));
+    onSelectedDirChange?.(dirPath);
+    if (nextOpen && node && node.loaded === false && onLoadDirChildren) {
+      void onLoadDirChildren(rootOwner, dirPath);
+    }
   };
 
   const handleSearchSubmit = (e: React.FormEvent) => {
@@ -262,10 +297,16 @@ export const ProjectExplorerPanel: React.FC<ProjectExplorerPanelProps> = ({
 
   const handleCreateSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!creating || !createName.trim()) return;
+    if (!creating) return;
+    const trimmed = createName.trim();
+    const check = validateFsEntryName(trimmed);
+    if (!check.valid) {
+      setErrorMsg(check.error || 'Invalid file or folder name');
+      return;
+    }
     setErrorMsg(null);
     try {
-      await onCreateEntry(creating.parentPath, createName.trim(), creating.kind);
+      await onCreateEntry(creating.parentPath, trimmed, creating.kind);
       setCreating(null);
       setCreateName('');
     } catch (err) {
@@ -275,13 +316,19 @@ export const ProjectExplorerPanel: React.FC<ProjectExplorerPanelProps> = ({
 
   const handleRenameSubmit = async (e: React.FormEvent, oldPath: string) => {
     e.preventDefault();
-    if (!renameValue.trim()) {
+    const trimmed = renameValue.trim();
+    if (!trimmed) {
       setRenamingPath(null);
+      return;
+    }
+    const check = validateFsEntryName(trimmed);
+    if (!check.valid) {
+      setErrorMsg(check.error || 'Invalid name');
       return;
     }
     setErrorMsg(null);
     try {
-      await onRenameEntry(oldPath, renameValue.trim());
+      await onRenameEntry(oldPath, trimmed);
       setRenamingPath(null);
     } catch (err) {
       setErrorMsg(err instanceof Error ? err.message : 'Failed to rename entry');
@@ -310,12 +357,13 @@ export const ProjectExplorerPanel: React.FC<ProjectExplorerPanelProps> = ({
     return false;
   };
 
-  const renderNode = (node: FileNode, depth: number) => {
+  const renderNode = (node: FileNode, depth: number, rootOwner = workspacePath): React.ReactNode => {
     if (!matchesFilter(node)) return null;
 
     const isDir = node.type === 'directory';
     const isExpanded = filterLower ? true : Boolean(expandedDirs[node.path]);
     const isActive = activeFilePath === node.path;
+    const isSelected = selectedNode?.path === node.path;
     const gitBadge = gitChangeMap.get(node.relativePath);
 
     if (renamingPath === node.path) {
@@ -341,12 +389,52 @@ export const ProjectExplorerPanel: React.FC<ProjectExplorerPanelProps> = ({
       return (
         <div key={node.path}>
           <div
+            draggable={!node.ignored}
+            onDragStart={(e) => {
+              e.stopPropagation();
+              setDraggedPath(node.path);
+              e.dataTransfer?.setData('text/plain', node.path);
+            }}
+            onDragOver={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+            }}
+            onDrop={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              const extFiles = Array.from(e.dataTransfer?.files || [])
+                .map((f) => (f as File & { path?: string }).path)
+                .filter(Boolean) as string[];
+              if (extFiles.length > 0 && onDropExternalPaths) {
+                void onDropExternalPaths(extFiles, node.path);
+                return;
+              }
+              const src = draggedPath || e.dataTransfer?.getData('text/plain');
+              setDraggedPath(null);
+              if (src && src !== node.path && onMoveOrCopyEntry) {
+                void onMoveOrCopyEntry(src, node.path, e.ctrlKey || e.metaKey ? 'copy' : 'move');
+              }
+            }}
+            onContextMenu={(e) => {
+              e.preventDefault();
+              e.stopPropagation();
+              setSelectedNode(node);
+              onSelectedDirChange?.(node.path);
+              setContextMenu({ x: e.clientX, y: e.clientY, node });
+            }}
             style={{ paddingLeft: `${depth * 12 + 6}px` }}
-            className="group flex h-[22px] items-center justify-between pr-2 text-[12.5px] text-[#CCCCCC] hover:bg-[#23252C]"
+            className={`group flex h-[22px] items-center justify-between pr-2 text-[12.5px] ${
+              isSelected
+                ? 'bg-[#094771]/70 text-white'
+                : 'text-[#CCCCCC] hover:bg-[#23252C]'
+            }`}
           >
             <button
               type="button"
-              onClick={() => !node.ignored && toggleDir(node.path)}
+              onClick={() => {
+                setSelectedNode(node);
+                toggleDir(node.path, rootOwner, node);
+              }}
               className="flex min-w-0 flex-1 items-center gap-1 text-left"
             >
               {isExpanded ? (
@@ -397,7 +485,7 @@ export const ProjectExplorerPanel: React.FC<ProjectExplorerPanelProps> = ({
           </div>
 
           {isExpanded && node.children && (
-            <div>{node.children.map((child) => renderNode(child, depth + 1))}</div>
+            <div>{node.children.map((child) => renderNode(child, depth + 1, rootOwner))}</div>
           )}
         </div>
       );
@@ -406,13 +494,35 @@ export const ProjectExplorerPanel: React.FC<ProjectExplorerPanelProps> = ({
     return (
       <div
         key={node.path}
+        draggable
+        onDragStart={(e) => {
+          e.stopPropagation();
+          setDraggedPath(node.path);
+          e.dataTransfer?.setData('text/plain', node.path);
+        }}
+        onContextMenu={(e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          setSelectedNode(node);
+          setContextMenu({ x: e.clientX, y: e.clientY, node });
+        }}
         style={{ paddingLeft: `${depth * 12 + 22}px` }}
-        className={`group flex h-[22px] items-center justify-between pr-2 text-[12.5px] ${isActive ? 'bg-[#04395E]/70 text-white' : 'text-[#CCCCCC] hover:bg-[#2A2D2E]'
-          }`}
+        className={`group flex h-[22px] items-center justify-between pr-2 text-[12.5px] ${
+          isActive
+            ? 'bg-[#04395E]/70 text-white'
+            : isSelected
+              ? 'bg-[#094771]/50 text-white'
+              : 'text-[#CCCCCC] hover:bg-[#2A2D2E]'
+        }`}
       >
         <button
           type="button"
-          onClick={() => onOpenFile(node.path)}
+          onClick={() => {
+            setSelectedNode(node);
+            const dir = node.path.replace(/[\\/][^\\/]+$/, '');
+            if (dir) onSelectedDirChange?.(dir);
+            onOpenFile(node.path);
+          }}
           className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
         >
           <FileTypeIcon name={node.name} type="file" />
@@ -823,7 +933,17 @@ export const ProjectExplorerPanel: React.FC<ProjectExplorerPanelProps> = ({
                 <input
                   autoFocus
                   value={createName}
-                  onChange={(e) => setCreateName(e.target.value)}
+                  onChange={(e) => {
+                    setCreateName(e.target.value);
+                    const chk = validateFsEntryName(e.target.value);
+                    setErrorMsg(chk.valid || !e.target.value ? null : chk.error || null);
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Escape') {
+                      setCreating(null);
+                      setErrorMsg(null);
+                    }
+                  }}
                   placeholder={creating.kind === 'directory' ? 'folder-name' : 'filename.ts'}
                   className="min-w-0 flex-1 rounded border border-[#3B82F6] bg-[#141518] px-2 py-0.5 text-[12px] text-[#E4E4E7] outline-none"
                 />
@@ -851,23 +971,104 @@ export const ProjectExplorerPanel: React.FC<ProjectExplorerPanelProps> = ({
           )}
 
           {/* File Tree */}
-          <div className="flex-1 overflow-y-auto py-1">
-            {tree.length === 0 ? (
-              <div className="px-4 py-6 text-center text-xs text-[#6B7280]">Empty workspace.</div>
+          <div
+            tabIndex={0}
+            onKeyDown={(e) => {
+              if (!selectedNode) return;
+              if (e.key === 'F2') {
+                e.preventDefault();
+                setRenamingPath(selectedNode.path);
+                setRenameValue(selectedNode.name);
+              } else if (e.key === 'Delete') {
+                e.preventDefault();
+                setConfirmDeleteNode(selectedNode);
+              }
+            }}
+            onDragOver={(e) => e.preventDefault()}
+            onDrop={(e) => {
+              e.preventDefault();
+              const extFiles = Array.from(e.dataTransfer?.files || [])
+                .map((f) => (f as File & { path?: string }).path)
+                .filter(Boolean) as string[];
+              if (extFiles.length > 0 && onDropExternalPaths) {
+                void onDropExternalPaths(extFiles, workspacePath);
+              }
+            }}
+            className="flex-1 overflow-y-auto py-1 outline-none"
+          >
+            {!workspacePath ? (
+              <div className="space-y-3 px-4 py-6 text-center text-xs text-[#9CA3AF]">
+                <p>No folder opened yet.</p>
+                <div className="flex flex-col gap-2">
+                  {onOpenFolder && (
+                    <button
+                      type="button"
+                      onClick={onOpenFolder}
+                      className="rounded bg-[#0078D4] px-3 py-1.5 font-medium text-white hover:bg-[#1084DD]"
+                    >
+                      Open Folder
+                    </button>
+                  )}
+                  {onOpenRecent && (
+                    <button
+                      type="button"
+                      onClick={onOpenRecent}
+                      className="rounded border border-[#3C3C3C] bg-[#252526] px-3 py-1.5 text-[#CCCCCC] hover:bg-[#2F323B]"
+                    >
+                      Open Recent
+                    </button>
+                  )}
+                </div>
+              </div>
+            ) : tree.length === 0 ? (
+              <div className="px-4 py-6 text-center text-xs text-[#6B7280]">Empty workspace folder.</div>
             ) : (
-              tree.map((node) => renderNode(node, 0))
+              tree.map((node) => renderNode(node, 0, workspacePath))
             )}
+
+            {extraRoots.map((root) => (
+              <div key={root.rootPath} className="mt-2 border-t border-[#2A2D34] pt-1">
+                <div className="flex h-6 items-center justify-between bg-[#1D1E22] px-2 text-[11px] font-bold tracking-wide text-[#D4D4D8] uppercase">
+                  <span className="truncate">{root.name}</span>
+                  <div className="flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      title="New File in Root"
+                      onClick={() => {
+                        setCreating({ parentPath: root.rootPath, kind: 'file' });
+                        setCreateName('');
+                      }}
+                      className="rounded p-0.5 text-[#868686] hover:bg-[#2A2D2E] hover:text-white"
+                    >
+                      <FilePlus2 className="h-3 w-3" />
+                    </button>
+                    <button
+                      type="button"
+                      title="New Folder in Root"
+                      onClick={() => {
+                        setCreating({ parentPath: root.rootPath, kind: 'directory' });
+                        setCreateName('');
+                      }}
+                      className="rounded p-0.5 text-[#868686] hover:bg-[#2A2D2E] hover:text-white"
+                    >
+                      <FolderPlus className="h-3 w-3" />
+                    </button>
+                  </div>
+                </div>
+                {root.tree.map((n) => renderNode(n, 0, root.rootPath))}
+              </div>
+            ))}
           </div>
         </>
       )}
 
-      {/* Delete Confirmation Dialog */}
+      {/* Delete / Move to Trash Confirmation Dialog */}
       {confirmDeleteNode && (
         <div className="absolute inset-0 z-30 flex items-center justify-center bg-black/60 p-3">
           <div className="w-full rounded border border-[#343842] bg-[#1F2126] p-3 text-xs shadow-xl">
-            <div className="font-semibold text-[#E4E4E7]">Confirm Delete</div>
+            <div className="font-semibold text-[#E4E4E7]">Move to Trash</div>
             <p className="mt-1 text-[#B4B8C0]">
-              Delete <span className="font-mono text-[#E4E4E7]">{confirmDeleteNode.relativePath}</span>?
+              Move <span className="font-mono text-[#E4E4E7]">{confirmDeleteNode.name}</span> to the Recycle Bin / Trash?
             </p>
             <div className="mt-3 flex justify-end gap-2">
               <button
@@ -882,10 +1083,162 @@ export const ProjectExplorerPanel: React.FC<ProjectExplorerPanelProps> = ({
                 onClick={handleConfirmDelete}
                 className="rounded bg-rose-600 px-2.5 py-1 text-white hover:bg-rose-500"
               >
-                Delete
+                Move to Trash
               </button>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Explorer Right-Click Context Menu */}
+      {contextMenu && (
+        <div
+          style={{ left: Math.min(contextMenu.x, 220), top: Math.min(contextMenu.y, 520) }}
+          onClick={(e) => e.stopPropagation()}
+          className="fixed z-[110] min-w-[205px] rounded-[6px] border border-[#3C3C3C] bg-[#252526] py-1 text-[12px] text-[#CCCCCC] shadow-2xl"
+        >
+          <button
+            type="button"
+            onClick={() => {
+              const dir =
+                contextMenu.node.type === 'directory'
+                  ? contextMenu.node.path
+                  : contextMenu.node.path.split(/[\\/]/).slice(0, -1).join('/') || workspacePath;
+              setExpandedDirs((p) => ({ ...p, [dir]: true }));
+              setCreating({ parentPath: dir, kind: 'file' });
+              setCreateName('');
+              setContextMenu(null);
+            }}
+            className="block w-full px-3 py-1 text-left hover:bg-[#04395E] hover:text-white"
+          >
+            New File...
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              const dir =
+                contextMenu.node.type === 'directory'
+                  ? contextMenu.node.path
+                  : contextMenu.node.path.split(/[\\/]/).slice(0, -1).join('/') || workspacePath;
+              setExpandedDirs((p) => ({ ...p, [dir]: true }));
+              setCreating({ parentPath: dir, kind: 'directory' });
+              setCreateName('');
+              setContextMenu(null);
+            }}
+            className="block w-full px-3 py-1 text-left hover:bg-[#04395E] hover:text-white"
+          >
+            New Folder...
+          </button>
+          <div className="my-1 border-t border-[#383838]" />
+          <button
+            type="button"
+            onClick={() => {
+              setClipboardNode(contextMenu.node);
+              setContextMenu(null);
+            }}
+            className="block w-full px-3 py-1 text-left hover:bg-[#04395E] hover:text-white"
+          >
+            Copy
+          </button>
+          {clipboardNode && (
+            <button
+              type="button"
+              onClick={() => {
+                const destDir =
+                  contextMenu.node.type === 'directory'
+                    ? contextMenu.node.path
+                    : contextMenu.node.path.split(/[\\/]/).slice(0, -1).join('/') || workspacePath;
+                void onMoveOrCopyEntry?.(clipboardNode.path, destDir, 'copy');
+                setContextMenu(null);
+              }}
+              className="block w-full px-3 py-1 text-left hover:bg-[#04395E] hover:text-white"
+            >
+              Paste
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => {
+              const destDir =
+                contextMenu.node.path.split(/[\\/]/).slice(0, -1).join('/') || workspacePath;
+              void onMoveOrCopyEntry?.(contextMenu.node.path, destDir, 'copy');
+              setContextMenu(null);
+            }}
+            className="block w-full px-3 py-1 text-left hover:bg-[#04395E] hover:text-white"
+          >
+            Duplicate
+          </button>
+          <div className="my-1 border-t border-[#383838]" />
+          <button
+            type="button"
+            onClick={() => {
+              setRenamingPath(contextMenu.node.path);
+              setRenameValue(contextMenu.node.name);
+              setContextMenu(null);
+            }}
+            className="block w-full px-3 py-1 text-left hover:bg-[#04395E] hover:text-white"
+          >
+            Rename (F2)
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setConfirmDeleteNode(contextMenu.node);
+              setContextMenu(null);
+            }}
+            className="block w-full px-3 py-1 text-left text-rose-300 hover:bg-[#04395E] hover:text-white"
+          >
+            Delete / Move to Trash
+          </button>
+          <div className="my-1 border-t border-[#383838]" />
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(contextMenu.node.path).catch(() => {});
+              setContextMenu(null);
+            }}
+            className="block w-full px-3 py-1 text-left hover:bg-[#04395E] hover:text-white"
+          >
+            Copy Path
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              void navigator.clipboard?.writeText(contextMenu.node.relativePath).catch(() => {});
+              setContextMenu(null);
+            }}
+            className="block w-full px-3 py-1 text-left hover:bg-[#04395E] hover:text-white"
+          >
+            Copy Relative Path
+          </button>
+          {onRevealInExplorer && (
+            <button
+              type="button"
+              onClick={() => {
+                void onRevealInExplorer(contextMenu.node.path);
+                setContextMenu(null);
+              }}
+              className="block w-full px-3 py-1 text-left hover:bg-[#04395E] hover:text-white"
+            >
+              Reveal in File Explorer
+            </button>
+          )}
+          {onOpenInTerminal && (
+            <button
+              type="button"
+              onClick={() => {
+                const dir =
+                  contextMenu.node.type === 'directory'
+                    ? contextMenu.node.path
+                    : contextMenu.node.path.split(/[\\/]/).slice(0, -1).join('/') || workspacePath;
+                onOpenInTerminal(dir);
+                setContextMenu(null);
+              }}
+              className="block w-full px-3 py-1 text-left hover:bg-[#04395E] hover:text-white"
+            >
+              Open in Integrated Terminal
+            </button>
+          )}
         </div>
       )}
 

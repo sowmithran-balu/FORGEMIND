@@ -30,6 +30,7 @@ export interface FileNode {
   type: 'file' | 'directory';
   ext?: string;
   ignored?: boolean;
+  loaded?: boolean;
   children?: FileNode[];
 }
 
@@ -43,6 +44,13 @@ export interface EditorTab {
   isDirty: boolean;
   tooLarge?: boolean;
   binary?: boolean;
+  isImage?: boolean;
+  dataUrl?: string;
+  size?: number;
+  mtimeMs?: number;
+  encoding?: 'utf8' | 'utf8bom' | 'utf16le';
+  eol?: 'LF' | 'CRLF';
+  rootPath?: string;
   cursorLine: number;
   cursorColumn: number;
   diffOriginal?: string;
@@ -538,12 +546,27 @@ export interface WorkspaceSymbolEntry {
 }
 
 export interface WindowApiBridge {
+  onMenuFile?: (cb: (payload: string | { actionId: string; path?: string; kind?: string; label?: string; profileId?: string }) => void) => () => void;
   onMenuEdit: (cb: (actionId: string) => void) => () => void;
   onMenuSelection: (cb: (actionId: string) => void) => () => void;
   onMenuGo: (cb: (payload: string | { actionId: string; path?: string }) => void) => () => void;
   onMenuRun?: (cb: (actionId: string) => void) => () => void;
   onMenuTerminal?: (cb: (actionId: string) => void) => () => void;
   onMenuHelp?: (cb: (actionId: string) => void) => () => void;
+  sendFileState?: (state: {
+    hasWorkspace: boolean;
+    activeFileKind: 'none' | 'untitled' | 'saved';
+    dirtyCount: number;
+    activeDirty: boolean;
+    autoSave: boolean;
+    canReopenClosed: boolean;
+    profiles: Array<{ id: string; name: string }>;
+    recent: {
+      files: Array<{ kind: string; path: string; label: string }>;
+      folders: Array<{ kind: string; path: string; label: string }>;
+      workspaces: Array<{ kind: string; path: string; label: string }>;
+    };
+  }) => void;
   sendEditorState: (state: {
     hasActiveEditor: boolean;
     focusZone: string;
@@ -568,6 +591,49 @@ export interface WindowApiBridge {
     hasLaunchJson: boolean;
     breakpointCount: number;
   }) => void;
+  onFsChanged?: (cb: (events: Array<{ event: string; root: string; path: string; relativePath: string }>) => void) => () => void;
+  onWindowRequestClose?: (cb: () => void) => () => void;
+  confirmWindowClose?: () => Promise<boolean>;
+  setWindowTitle?: (title: string) => Promise<boolean>;
+  onOsOpenPath?: (cb: (payload: { path: string; isDirectory: boolean }) => void) => () => void;
+  consumeOsOpenPaths?: () => Promise<Array<{ path: string; isDirectory: boolean }>>;
+  fs?: {
+    readFile: (rootPath: string, targetPath: string, opts?: { forceReadLarge?: boolean; forceReadBinary?: boolean }) => Promise<{
+      path: string;
+      relativePath: string;
+      content: string;
+      dataUrl?: string;
+      isImage?: boolean;
+      tooLarge: boolean;
+      binary: boolean;
+      size: number;
+      mtimeMs?: number;
+      encoding?: 'utf8' | 'utf8bom' | 'utf16le';
+      eol?: 'LF' | 'CRLF';
+    }>;
+    writeFile: (
+      rootPath: string,
+      targetPath: string,
+      content: string,
+      opts?: { encoding?: 'utf8' | 'utf8bom' | 'utf16le'; eol?: 'LF' | 'CRLF'; expectedMtimeMs?: number }
+    ) => Promise<{ ok: boolean; path: string; relativePath: string; mtimeMs: number; encoding: 'utf8' | 'utf8bom' | 'utf16le'; eol: 'LF' | 'CRLF'; size: number }>;
+    stat: (targetPath: string) => Promise<{ path: string; isDirectory: boolean; isFile: boolean; size: number; mtimeMs: number }>;
+    readDir: (rootPath: string, dirPath: string) => Promise<FileNode[]>;
+    mkdir: (rootPath: string, parentPath: string, name: string) => Promise<{ ok: boolean; path: string; relativePath: string; type: string }>;
+    rename: (rootPath: string, oldPath: string, newName: string) => Promise<{ ok: boolean; oldPath: string; newPath: string; relativePath: string }>;
+    trash: (rootPath: string, targetPath: string) => Promise<{ ok: boolean; path: string; trashed?: boolean }>;
+    moveOrCopy: (rootPath: string, sourcePath: string, destDirPath: string, mode: 'move' | 'copy') => Promise<{ ok: boolean; oldPath: string; newPath: string; relativePath: string }>;
+    copyExternal: (sourcePaths: string[], destDirPath: string, roots?: string[]) => Promise<{ ok: boolean; copied: string[] }>;
+    revealInExplorer: (targetPath: string) => Promise<{ ok: boolean }>;
+    pathExists: (targetPath: string) => Promise<boolean>;
+    grantRoot: (rootPath: string) => Promise<boolean>;
+    unwatch: () => Promise<{ watching: boolean }>;
+  };
+  dialog?: {
+    openFile: (opts?: { defaultPath?: string; multiSelections?: boolean; filters?: Array<{ name: string; extensions: string[] }> }) => Promise<{ canceled: boolean; filePaths: string[] }>;
+    openFolder: (opts?: { defaultPath?: string }) => Promise<{ canceled: boolean; folderPath: string | null; name?: string }>;
+    saveAs: (opts?: { defaultPath?: string; filters?: Array<{ name: string; extensions: string[] }> }) => Promise<{ canceled: boolean; filePath: string | null }>;
+  };
   listWorkspaceFiles: (rootPath: string) => Promise<Array<{ path: string; relativePath: string; name: string }>>;
   searchWorkspaceSymbols: (rootPath: string, query: string) => Promise<WorkspaceSymbolEntry[]>;
   getWorkspaceTsLibs: (rootPath: string) => Promise<{
@@ -579,7 +645,7 @@ export interface WindowApiBridge {
     filePath: string,
     currentContent?: string
   ) => Promise<{ inGitRepo: boolean; isUntracked: boolean; hasChanges: boolean; hunks: GitHunkItem[] }>;
-  watchWorkspace: (rootPath: string) => Promise<{ watching: boolean }>;
+  watchWorkspace: (rootPath: string | string[]) => Promise<{ watching: boolean; roots?: string[] }>;
   onWorkspaceFileChanged: (cb: (payload: { path: string; relativePath: string }) => void) => () => void;
   searchInFiles: (opts: WorkspaceSearchQuery) => Promise<{
     searchId: string;

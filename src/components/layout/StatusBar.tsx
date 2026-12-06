@@ -23,6 +23,11 @@ interface StatusBarProps {
   pendingChord?: string | null;
   zoomLevel?: number;
   columnSelection?: boolean;
+  workspaceTrusted?: boolean;
+  onTrustWorkspace?: () => void;
+  onChangeEol?: () => void;
+  onChangeEncoding?: () => void;
+  onChangeLanguage?: () => void;
   onToggleColumnSelection?: () => void;
   onToggleTerminal: () => void;
   onToggleAssistant: () => void;
@@ -42,6 +47,11 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   pendingChord,
   zoomLevel = 0,
   columnSelection = false,
+  workspaceTrusted = true,
+  onTrustWorkspace,
+  onChangeEol,
+  onChangeEncoding,
+  onChangeLanguage,
   onToggleColumnSelection,
   onToggleTerminal,
   onToggleAssistant,
@@ -99,6 +109,16 @@ export const StatusBar: React.FC<StatusBarProps> = ({
 
       {/* Right: Editor Metrics + Tab Settings + Panel Toggles + Bell */}
       <div className="flex items-center gap-3">
+        {!workspaceTrusted && (
+          <button
+            type="button"
+            onClick={onTrustWorkspace}
+            title="Restricted Mode: click to trust workspace folder and enable tasks & debugging"
+            className="hidden rounded bg-amber-900/50 px-1.5 text-[10px] text-amber-200 hover:bg-amber-800/60 sm:inline"
+          >
+            Restricted Mode
+          </button>
+        )}
         {settings.autoSave && (
           <span className="hidden rounded bg-[#14532D]/40 px-1.5 text-[10px] text-[#86EFAC] sm:inline">
             Auto Save
@@ -126,9 +146,34 @@ export const StatusBar: React.FC<StatusBarProps> = ({
               Ln {activeTab.cursorLine}, Col {activeTab.cursorColumn}
             </span>
             <span className="hidden sm:inline">Spaces: {settings.tabSize}</span>
-            <span className="hidden sm:inline">UTF-8</span>
-            <span className="hidden sm:inline">LF</span>
-            <span className="capitalize text-[#B4B8C0]">{activeTab.language}</span>
+            <button
+              type="button"
+              onClick={onChangeEncoding}
+              title="Select Encoding"
+              className="hidden hover:text-[#D4D4D8] sm:inline"
+            >
+              {activeTab.encoding === 'utf8bom'
+                ? 'UTF-8 with BOM'
+                : activeTab.encoding === 'utf16le'
+                ? 'UTF-16 LE'
+                : 'UTF-8'}
+            </button>
+            <button
+              type="button"
+              onClick={onChangeEol}
+              title="Select End of Line Sequence"
+              className="hidden hover:text-[#D4D4D8] sm:inline"
+            >
+              {activeTab.eol || 'LF'}
+            </button>
+            <button
+              type="button"
+              onClick={onChangeLanguage}
+              title="Select Language Mode"
+              className="capitalize text-[#B4B8C0] hover:text-white"
+            >
+              {activeTab.language}
+            </button>
           </>
         )}
 

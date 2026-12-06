@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { getBridge } from './services/desktopBridge';
 import { engineClient } from './services/engineClient';
 import type {
@@ -52,10 +52,26 @@ import {
 import { buildAllMenus } from './core/menus/menuSpecs';
 import {
   clearRecentItems as clearStoredRecentItems,
+  getGroupedRecentItems,
   loadRecentItems,
+  popClosedEditor,
+  pruneMissingRecentItems,
+  pushClosedEditor,
   recordRecentItem,
+  canReopenClosedEditor,
   type RecentEntry,
 } from './core/services/RecentItemsService';
+import {
+  getFileSystemProvider,
+  type FileEncoding,
+  type FileEol,
+  type FsWatchEvent,
+} from './core/fs';
+import {
+  isWorkspaceTrusted,
+  trustWorkspace,
+} from './core/services/WorkspaceTrustService';
+import { validateNewFilePathInput } from './utils/entryNameValidator';
 import {
   createProfile,
   loadProfiles,
@@ -72,6 +88,7 @@ import { FloatingDebugToolbar, RunDebugSidebar } from './components/workbench/Ru
 import type { EditActionId } from './renderer/commands/editActions';
 import type { SelectionActionId } from './renderer/commands/selectionActions';
 import type { GoActionId } from './renderer/commands/goActions';
+import { runFileAction, type FileActionId } from './renderer/commands/fileActions';
 import { runDebugAction, type RunActionId } from './renderer/commands/runActions';
 import { runTerminalAction, type TerminalActionId } from './renderer/commands/terminalActions';
 import { runHelpAction, type HelpActionId } from './renderer/commands/helpActions';
@@ -120,8 +137,52 @@ function findMatchingTreePaths(nodes: FileNode[], targets: Set<string>, out: str
   return out;
 }
 
+function updateTreeNodeChildren(nodes: FileNode[], targetDir: string, children: FileNode[]): FileNode[] {
+  return nodes.map((node) => {
+    if (node.path === targetDir) {
+      return { ...node, children, loaded: true };
+    }
+    if (node.children) {
+      return { ...node, children: updateTreeNodeChildren(node.children, targetDir, children) };
+    }
+    return node;
+  });
+}
+
+function saveWorkspaceSessionState(rootPath: string, tabs: EditorTab[], activePath: string | null) {
+  if (!rootPath || typeof localStorage === 'undefined') return;
+  try {
+    const filePaths = tabs
+      .filter((t) => !t.isDiff && !t.path.startsWith('untitled://') && !t.path.startsWith('welcome://') && !t.path.startsWith('walkthrough://'))
+      .map((t) => t.path);
+    localStorage.setItem(
+      `forgemind.workspaceSession.${encodeURIComponent(rootPath)}`,
+      JSON.stringify({ filePaths, activePath })
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
+function loadWorkspaceSessionState(rootPath: string): { filePaths: string[]; activePath: string | null } | null {
+  if (!rootPath || typeof localStorage === 'undefined') return null;
+  try {
+    if (localStorage.getItem('forgemind.window.restoreWindows') === 'false') return null;
+    const raw = localStorage.getItem(`forgemind.workspaceSession.${encodeURIComponent(rootPath)}`);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as { filePaths?: string[]; activePath?: string | null };
+    return {
+      filePaths: Array.isArray(parsed.filePaths) ? parsed.filePaths : [],
+      activePath: parsed.activePath ?? null,
+    };
+  } catch {
+    return null;
+  }
+}
+
 export const App: React.FC = () => {
   const bridge = getBridge();
+  const fsProvider = getFileSystemProvider();
 
   const [workspacePath, setWorkspacePath] = useState<string>('');
   const [workspaceName, setWorkspaceName] = useState<string>('FORGEMIND');
@@ -149,6 +210,21 @@ export const App: React.FC = () => {
   const [zoomLevel, setZoomLevel] = useState<number>(0);
   const [isFullScreen, setIsFullScreen] = useState<boolean>(false);
   const [extraRoots, setExtraRoots] = useState<string[]>([]);
+  const [extraRootTrees, setExtraRootTrees] = useState<Array<{ rootPath: string; name: string; tree: FileNode[] }>>([]);
+  const [workspaceTrusted, setWorkspaceTrusted] = useState<boolean>(true);
+  const [trustPromptRoot, setTrustPromptRoot] = useState<{ rootPath: string; name: string } | null>(null);
+  const [conflictModal, setConflictModal] = useState<{
+    tab: EditorTab;
+    reason: 'save' | 'external';
+    diskContent?: string;
+  } | null>(null);
+  const [externalConflictPaths, setExternalConflictPaths] = useState<Record<string, boolean>>({});
+  const [pendingCloseDecision, setPendingCloseDecision] = useState<{
+    kind: 'window' | 'folder';
+  } | null>(null);
+  const [missingRecentTarget, setMissingRecentTarget] = useState<RecentEntry | null>(null);
+  const [limitedBannerDismissed, setLimitedBannerDismissed] = useState<boolean>(false);
+  const selectedExplorerDirRef = useRef<string>('');
   const [recentItems, setRecentItems] = useState<RecentEntry[]>(() => loadRecentItems());
   const [profiles, setProfiles] = useState<IdeProfile[]>(() => loadProfiles());
   const [pendingChord, setPendingChord] = useState<string | null>(null);
@@ -307,6 +383,11 @@ export const App: React.FC = () => {
     async (rootPath: string) => {
       if (!rootPath) return [];
       try {
+        if (rootPath.startsWith('browser://')) {
+          const tree = await fsProvider.readDir(rootPath, rootPath);
+          setFileTree(tree);
+          return tree;
+        }
         const [tree, git, cfg, lsp] = await Promise.all([
           bridge.workspace.getTree(rootPath),
           bridge.workspace.getGitStatus(rootPath),
@@ -327,7 +408,29 @@ export const App: React.FC = () => {
         return [];
       }
     },
-    [appendLog, bridge]
+    [appendLog, bridge, fsProvider]
+  );
+
+  const handleLoadDirChildren = useCallback(
+    async (rootOwner: string, dirPath: string) => {
+      try {
+        const children = await fsProvider.readDir(rootOwner, dirPath);
+        if (rootOwner === workspacePath) {
+          setFileTree((prev) => updateTreeNodeChildren(prev, dirPath, children));
+        } else {
+          setExtraRootTrees((prev) =>
+            prev.map((r) =>
+              r.rootPath === rootOwner
+                ? { ...r, tree: updateTreeNodeChildren(r.tree, dirPath, children) }
+                : r
+            )
+          );
+        }
+      } catch (err) {
+        appendLog(`Read folder failed: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    },
+    [appendLog, fsProvider, workspacePath]
   );
 
   const refreshIntelligence = useCallback(
@@ -422,10 +525,11 @@ export const App: React.FC = () => {
       line = 1,
       column?: number,
       endLine?: number,
-      endColumn?: number
+      endColumn?: number,
+      opts?: { forceReadLarge?: boolean; forceReadBinary?: boolean; rootOverride?: string }
     ) => {
       const existing = tabs.find((t) => t.path === targetPath);
-      if (existing) {
+      if (existing && !opts?.forceReadLarge && !opts?.forceReadBinary) {
         setTabs((prev) =>
           prev.map((t) => (t.path === targetPath ? { ...t, cursorLine: line, cursorColumn: column ?? 1 } : t))
         );
@@ -436,10 +540,14 @@ export const App: React.FC = () => {
         }
         return;
       }
-      if (!workspacePath) return;
+      const effectiveRoot = opts?.rootOverride || workspacePath || targetPath;
+      if (!effectiveRoot) return;
       try {
-        const file = await bridge.workspace.readFile(workspacePath, targetPath);
-        const name = file.relativePath.split('/').pop() || file.relativePath;
+        const file = await fsProvider.readFile(effectiveRoot, targetPath, {
+          forceReadLarge: opts?.forceReadLarge,
+          forceReadBinary: opts?.forceReadBinary,
+        });
+        const name = file.name || file.relativePath.split('/').pop() || file.relativePath;
         const nextTab: EditorTab = {
           path: file.path,
           relativePath: file.relativePath,
@@ -450,10 +558,20 @@ export const App: React.FC = () => {
           isDirty: false,
           tooLarge: file.tooLarge,
           binary: file.binary,
+          isImage: file.isImage,
+          dataUrl: file.dataUrl,
+          size: file.size,
+          mtimeMs: file.mtimeMs,
+          encoding: file.encoding,
+          eol: file.eol,
+          rootPath: effectiveRoot,
           cursorLine: line,
           cursorColumn: column ?? 1,
         };
-        setTabs((prev) => [...prev, nextTab]);
+        setTabs((prev) => {
+          const has = prev.some((t) => t.path === file.path);
+          return has ? prev.map((t) => (t.path === file.path ? nextTab : t)) : [...prev, nextTab];
+        });
         activateTabWithHistory(file.path);
         setActiveSection('editor-workspace');
         setRecentItems(recordRecentItem({ kind: 'file', path: file.path, label: name }));
@@ -464,7 +582,17 @@ export const App: React.FC = () => {
         appendLog(`Failed to open file: ${err instanceof Error ? err.message : String(err)}`);
       }
     },
-    [activateTabWithHistory, appendLog, bridge, tabs, workspacePath]
+    [activateTabWithHistory, appendLog, fsProvider, tabs, workspacePath]
+  );
+
+  const handleForceOpenTab = useCallback(
+    async (tabPath: string, mode: 'binary' | 'large') => {
+      await handleOpenFile(tabPath, 1, 1, undefined, undefined, {
+        forceReadBinary: mode === 'binary',
+        forceReadLarge: mode === 'large',
+      });
+    },
+    [handleOpenFile]
   );
 
   const handleReplaceInFiles = useCallback(
@@ -733,56 +861,97 @@ export const App: React.FC = () => {
   );
 
   const handleSaveTab = useCallback(
-    async (targetPath: string | null = activeTabPath) => {
-      if (!targetPath || !workspacePath) return;
+    async (targetPath: string | null = activeTabPath, forceOverwrite = false): Promise<boolean> => {
+      if (!targetPath) return false;
       const tab = tabs.find((t) => t.path === targetPath);
-      if (!tab || tab.binary || tab.tooLarge || tab.isDiff) return;
+      if (!tab || tab.binary || tab.tooLarge || tab.isDiff) return false;
       if (tab.path.startsWith('untitled://')) {
-        if (bridge.workspace.saveFileDialog) {
-          const saved = await bridge.workspace.saveFileDialog(tab.name, tab.content);
-          if (!saved.canceled && saved.path) {
-            const filePath = saved.path;
-            const fileName = saved.name || filePath.split(/[\\/]/).pop() || tab.name;
-            const rel = saved.relativePath || fileName;
-            if (!filePath.startsWith('/download/')) {
-              setTabs((prev) =>
-                prev.map((t) =>
-                  t.path === tab.path
-                    ? {
-                        ...t,
-                        path: filePath,
-                        relativePath: rel,
-                        name: fileName,
-                        language: detectMonacoLanguage(fileName),
-                        savedContent: t.content,
-                        isDirty: false,
-                      }
-                    : t
-                )
-              );
-              setActiveTabPath(filePath);
-              refreshWorkspace(workspacePath);
-            }
-            appendLog(`Saved ${filePath}`);
-          }
+        const saved = await fsProvider.saveAs({
+          defaultName: tab.name,
+          content: tab.content,
+          encoding: tab.encoding,
+          eol: tab.eol,
+        });
+        if (saved.canceled || !saved.path) return false;
+        const filePath = saved.path;
+        if (filePath.startsWith('/download/')) {
+          appendLog(`Exported download copy: ${tab.name}`);
+          return true;
         }
-        return;
-      }
-      try {
-        await bridge.workspace.writeFile(workspacePath, tab.path, tab.content);
+        const fileName = saved.name || filePath.split(/[\\/]/).pop() || tab.name;
+        const rel = saved.relativePath || fileName;
         setTabs((prev) =>
           prev.map((t) =>
-            t.path === targetPath ? { ...t, savedContent: t.content, isDirty: false } : t
+            t.path === tab.path
+              ? {
+                  ...t,
+                  path: filePath,
+                  relativePath: rel,
+                  name: fileName,
+                  language: detectMonacoLanguage(fileName),
+                  savedContent: t.content,
+                  isDirty: false,
+                  mtimeMs: saved.mtimeMs,
+                }
+              : t
           )
         );
+        setActiveTabPath(filePath);
+        setRecentItems(recordRecentItem({ kind: 'file', path: filePath, label: fileName }));
+        if (workspacePath) void refreshWorkspace(workspacePath);
+        appendLog(`Saved ${filePath}`);
+        return true;
+      }
+
+      const rootOwner = tab.rootPath || workspacePath || tab.path;
+      try {
+        const res = await fsProvider.writeFile(rootOwner, tab.path, tab.content, {
+          encoding: tab.encoding,
+          eol: tab.eol,
+          expectedMtimeMs: forceOverwrite ? undefined : tab.mtimeMs,
+        });
+        setTabs((prev) =>
+          prev.map((t) =>
+            t.path === targetPath
+              ? {
+                  ...t,
+                  savedContent: t.content,
+                  isDirty: false,
+                  mtimeMs: res.mtimeMs ?? t.mtimeMs,
+                }
+              : t
+          )
+        );
+        setExternalConflictPaths((prev) => {
+          if (!prev[targetPath]) return prev;
+          const next = { ...prev };
+          delete next[targetPath];
+          return next;
+        });
         appendLog(`Saved ${tab.relativePath}`);
-        refreshWorkspace(workspacePath);
-        refreshDiagnostics(workspacePath);
+        if (workspacePath) {
+          void refreshWorkspace(workspacePath);
+          void refreshDiagnostics(workspacePath);
+        }
+        return true;
       } catch (err) {
-        appendLog(`Save failed: ${err instanceof Error ? err.message : String(err)}`);
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes('ECONFLICT') || msg.toLowerCase().includes('modified on disk')) {
+          let diskContent: string | undefined;
+          try {
+            const disk = await fsProvider.readFile(rootOwner, tab.path);
+            diskContent = disk.content;
+          } catch {
+            // ignore
+          }
+          setConflictModal({ tab, reason: 'save', diskContent });
+          return false;
+        }
+        appendLog(`Save failed: ${msg}`);
+        return false;
       }
     },
-    [activeTabPath, appendLog, bridge, refreshDiagnostics, refreshWorkspace, tabs, workspacePath]
+    [activeTabPath, appendLog, fsProvider, refreshDiagnostics, refreshWorkspace, tabs, workspacePath]
   );
 
   const handleSaveAsTab = useCallback(
@@ -790,8 +959,12 @@ export const App: React.FC = () => {
       if (!targetPath) return;
       const tab = tabs.find((t) => t.path === targetPath);
       if (!tab || tab.isDiff) return;
-      if (!bridge.workspace.saveFileDialog) return;
-      const saved = await bridge.workspace.saveFileDialog(tab.name, tab.content);
+      const saved = await fsProvider.saveAs({
+        defaultName: tab.name,
+        content: tab.content,
+        encoding: tab.encoding,
+        eol: tab.eol,
+      });
       if (saved.canceled || !saved.path) return;
       const filePath = saved.path;
       if (filePath.startsWith('/download/')) {
@@ -810,20 +983,22 @@ export const App: React.FC = () => {
                 language: detectMonacoLanguage(fileName),
                 savedContent: t.content,
                 isDirty: false,
+                mtimeMs: saved.mtimeMs,
               }
             : t
         )
       );
       setActiveTabPath(filePath);
-      if (workspacePath) refreshWorkspace(workspacePath);
+      setRecentItems(recordRecentItem({ kind: 'file', path: filePath, label: fileName }));
+      if (workspacePath) void refreshWorkspace(workspacePath);
       appendLog(`Saved As: ${filePath}`);
     },
-    [activeTabPath, appendLog, bridge.workspace, refreshWorkspace, tabs, workspacePath]
+    [activeTabPath, appendLog, fsProvider, refreshWorkspace, tabs, workspacePath]
   );
 
   const handleSaveAllFiles = useCallback(async () => {
     for (const tab of tabs) {
-      if (tab.isDirty && !tab.isDiff && !tab.binary && !tab.tooLarge) {
+      if ((tab.isDirty || (tab.path.startsWith('untitled://') && tab.content.length > 0)) && !tab.isDiff && !tab.binary && !tab.tooLarge) {
         await handleSaveTab(tab.path);
       }
     }
@@ -831,6 +1006,17 @@ export const App: React.FC = () => {
 
   const handleCloseTab = useCallback(
     (targetPath: string) => {
+      const closing = tabs.find((t) => t.path === targetPath);
+      if (closing && !closing.isDiff && !closing.path.startsWith('welcome://') && !closing.path.startsWith('walkthrough://')) {
+        pushClosedEditor({
+          path: closing.path,
+          name: closing.name,
+          isUntitled: closing.path.startsWith('untitled://'),
+          content: closing.path.startsWith('untitled://') ? closing.content : undefined,
+          line: closing.cursorLine || 1,
+          column: closing.cursorColumn || 1,
+        });
+      }
       setTabs((prev) => {
         const idx = prev.findIndex((t) => t.path === targetPath);
         const next = prev.filter((t) => t.path !== targetPath);
@@ -841,14 +1027,18 @@ export const App: React.FC = () => {
         return next;
       });
     },
-    [activeTabPath]
+    [activeTabPath, tabs]
   );
 
   const handleRequestCloseTab = useCallback(
     (targetPath: string | null = activeTabPath) => {
       if (!targetPath) return;
       const tab = tabs.find((t) => t.path === targetPath);
-      if (tab && tab.isDirty && !tab.isDiff) {
+      const needsPrompt =
+        tab &&
+        !tab.isDiff &&
+        (tab.isDirty || (tab.path.startsWith('untitled://') && tab.content.length > 0));
+      if (needsPrompt && tab) {
         setUnsavedCloseTab(tab);
         return;
       }
@@ -859,76 +1049,96 @@ export const App: React.FC = () => {
 
   const handleNewTextFile = useCallback(() => {
     const idx = untitledCounterRef.current++;
-    const path = `untitled://Untitled-${idx}.txt`;
+    const path = `untitled://Untitled-${idx}`;
     const tab: EditorTab = {
       path,
-      relativePath: `Untitled-${idx}.txt`,
-      name: `Untitled-${idx}.txt`,
+      relativePath: `Untitled-${idx}`,
+      name: `Untitled-${idx}`,
       language: 'plaintext',
       content: '',
       savedContent: '',
       isDirty: false,
+      encoding: 'utf8',
+      eol: 'LF',
       cursorLine: 1,
       cursorColumn: 1,
     };
     setTabs((prev) => [...prev, tab]);
     activateTabWithHistory(path);
     setActiveSection('editor-workspace');
-    appendLog(`Created buffer Untitled-${idx}.txt`);
+    appendLog(`Created buffer Untitled-${idx}`);
   }, [activateTabWithHistory, appendLog]);
 
   const handleCreateNamedFile = useCallback(
     async (fileNameInput: string) => {
-      const cleaned = fileNameInput.trim().replace(/^[/\\]+/, '');
-      if (!cleaned) {
-        setNewFileError('Enter a valid file name or relative path.');
+      const check = validateNewFilePathInput(fileNameInput);
+      if (!check.valid || !check.segments) {
+        setNewFileError(check.error || 'Enter a valid file name or relative path.');
         return;
       }
+      const cleanedPath = check.segments.join('/');
       if (!workspacePath) {
         setNewFileError('Open a workspace folder first.');
         return;
       }
-      const sep = workspacePath.includes('\\') ? '\\' : '/';
-      const fullPath = `${workspacePath}${sep}${cleaned.replace(/\//g, sep)}`;
-      await bridge.workspace.writeFile(workspacePath, fullPath, '');
-      await refreshWorkspace(workspacePath);
-      await handleOpenFile(fullPath, 1);
-      setNewFileModalOpen(false);
-      setNewFileName('');
-      setNewFileError(null);
-      appendLog(`Created file ${cleaned}`);
+      const baseDir = selectedExplorerDirRef.current || workspacePath;
+      try {
+        const created = await fsProvider.createFile(workspacePath, baseDir, cleanedPath, true);
+        await refreshWorkspace(workspacePath);
+        await handleOpenFile(created.path, 1);
+        setNewFileModalOpen(false);
+        setNewFileName('');
+        setNewFileError(null);
+        appendLog(`Created file ${created.relativePath}`);
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : String(err);
+        if (msg.includes('EEXIST') || msg.toLowerCase().includes('already exists')) {
+          setNewFileError(`File already exists: "${cleanedPath}". Choose a different name.`);
+        } else {
+          setNewFileError(msg);
+        }
+      }
     },
-    [appendLog, bridge.workspace, handleOpenFile, refreshWorkspace, workspacePath]
+    [appendLog, fsProvider, handleOpenFile, refreshWorkspace, workspacePath]
   );
 
   const handleOpenFileDialog = useCallback(async () => {
-    if (!bridge.workspace.pickFile) return;
-    const picked = await bridge.workspace.pickFile();
-    if (!picked) return;
-    const name = picked.path.split(/[\\/]/).pop() || 'file.txt';
-    if (picked.content !== undefined) {
+    const pickedFiles = await fsProvider.pickFiles({
+      defaultPath: workspacePath || undefined,
+      multiSelections: true,
+    });
+    if (!pickedFiles || pickedFiles.length === 0) return;
+
+    for (const picked of pickedFiles) {
       const existing = tabs.find((t) => t.path === picked.path);
       if (!existing) {
         const nextTab: EditorTab = {
           path: picked.path,
-          relativePath: name,
-          name,
-          language: detectMonacoLanguage(name),
+          relativePath: picked.relativePath || picked.name,
+          name: picked.name,
+          language: detectMonacoLanguage(picked.name),
           content: picked.content,
           savedContent: picked.content,
           isDirty: false,
+          tooLarge: picked.tooLarge,
+          binary: picked.binary,
+          isImage: picked.isImage,
+          dataUrl: picked.dataUrl,
+          size: picked.size,
+          mtimeMs: picked.mtimeMs,
+          encoding: picked.encoding,
+          eol: picked.eol,
+          rootPath: workspacePath || picked.path,
           cursorLine: 1,
           cursorColumn: 1,
         };
         setTabs((prev) => [...prev, nextTab]);
       }
       activateTabWithHistory(picked.path);
-      setActiveSection('editor-workspace');
-      setRecentItems(recordRecentItem({ kind: 'file', path: picked.path, label: name }));
-    } else {
-      await handleOpenFile(picked.path, 1);
+      setRecentItems(recordRecentItem({ kind: 'file', path: picked.path, label: picked.name }));
     }
-  }, [activateTabWithHistory, bridge.workspace, handleOpenFile, tabs]);
+    setActiveSection('editor-workspace');
+  }, [activateTabWithHistory, fsProvider, tabs, workspacePath]);
 
   const handleGoBack = () => {
     if (tabHistoryIndex <= 0) return;
@@ -953,28 +1163,60 @@ export const App: React.FC = () => {
   };
 
   const switchWorkspaceRoot = useCallback(
-    (rootPath: string, name: string) => {
+    (rootPath: string, name: string, preserveSession = true) => {
+      if (workspacePath) {
+        saveWorkspaceSessionState(workspacePath, tabs, activeTabPath);
+      }
+      selectedExplorerDirRef.current = rootPath;
       setWorkspacePath(rootPath);
       setWorkspaceName(name);
+      setExtraRoots([]);
+      setExtraRootTrees([]);
       setTabs([]);
       setActiveTabPath(null);
       setTabHistory([]);
       setTabHistoryIndex(-1);
       setSecurityReport(null);
+      const trusted = isWorkspaceTrusted(rootPath);
+      setWorkspaceTrusted(trusted);
+      setTrustPromptRoot(trusted ? null : { rootPath, name });
       setRecentItems(recordRecentItem({ kind: 'folder', path: rootPath, label: name }));
       appendLog(`Switched workspace to ${rootPath}`);
-      refreshWorkspace(rootPath);
-      refreshIntelligence(rootPath);
-      refreshDiagnostics(rootPath);
+      void refreshWorkspace(rootPath).then(async () => {
+        if (preserveSession) {
+          const restored = loadWorkspaceSessionState(rootPath);
+          if (restored && restored.filePaths.length > 0) {
+            for (const fp of restored.filePaths.slice(0, 8)) {
+              const exists = await fsProvider.pathExists(fp).catch(() => false);
+              if (exists) await handleOpenFile(fp, 1, 1, undefined, undefined, { rootOverride: rootPath });
+            }
+            if (restored.activePath) setActiveTabPath(restored.activePath);
+          }
+        }
+      });
+      if (!rootPath.startsWith('browser://')) {
+        void refreshIntelligence(rootPath);
+        void refreshDiagnostics(rootPath);
+      }
     },
-    [appendLog, refreshDiagnostics, refreshIntelligence, refreshWorkspace]
+    [
+      activeTabPath,
+      appendLog,
+      fsProvider,
+      handleOpenFile,
+      refreshDiagnostics,
+      refreshIntelligence,
+      refreshWorkspace,
+      tabs,
+      workspacePath,
+    ]
   );
 
   const handlePickFolder = useCallback(async () => {
-    const picked = await bridge.workspace.pickFolder();
+    const picked = await fsProvider.pickFolder({ defaultPath: workspacePath || undefined });
     if (!picked) return;
     switchWorkspaceRoot(picked.rootPath, picked.name);
-  }, [bridge, switchWorkspaceRoot]);
+  }, [fsProvider, switchWorkspaceRoot, workspacePath]);
 
   const handleCreateProject = useCallback(
     async (projectName: string, template: 'node-ts' | 'python' | 'empty') => {
@@ -1022,16 +1264,16 @@ export const App: React.FC = () => {
   );
 
   const openVirtualTab = useCallback(
-    (virtualPath: string, title: string) => {
+    (virtualPath: string, title: string, content = '', language = 'plaintext') => {
       setTabs((prev) => {
         if (prev.some((t) => t.path === virtualPath)) return prev;
         const tab: EditorTab = {
           path: virtualPath,
           relativePath: title,
           name: title,
-          content: '',
-          savedContent: '',
-          language: 'plaintext',
+          content,
+          savedContent: content,
+          language,
           isDirty: false,
           cursorLine: 1,
           cursorColumn: 1,
@@ -1294,6 +1536,120 @@ export const App: React.FC = () => {
     ]
   );
 
+  const handleOpenRecentEntry = useCallback(
+    async (entry: RecentEntry) => {
+      if (entry.path.startsWith('browser://') && fsProvider.reopenRecentBrowserHandle) {
+        const res = await fsProvider.reopenRecentBrowserHandle(entry.path);
+        if (!res.ok) {
+          setMissingRecentTarget(entry);
+          return;
+        }
+        if (res.rootPath) {
+          switchWorkspaceRoot(res.rootPath, entry.label);
+          return;
+        }
+        if (res.file) {
+          await handleOpenFile(res.file.path, 1);
+          return;
+        }
+      }
+      const exists = await fsProvider.pathExists(entry.path).catch(() => true);
+      if (!exists) {
+        setMissingRecentTarget(entry);
+        return;
+      }
+      if (entry.kind === 'file') {
+        await handleOpenFile(entry.path, 1);
+      } else if (entry.kind === 'workspace') {
+        try {
+          const payload = await fsProvider.readFile(entry.path, entry.path);
+          const parsed = JSON.parse(payload.content) as { folders?: Array<{ path: string; name?: string }> };
+          const primary = parsed.folders?.[0];
+          if (primary?.path) {
+            switchWorkspaceRoot(primary.path, primary.name || primary.path.split(/[\\/]/).pop() || 'Workspace');
+            const extras = parsed.folders!.slice(1).map((f) => f.path);
+            setExtraRoots(extras);
+            const loadedExtras: Array<{ rootPath: string; name: string; tree: FileNode[] }> = [];
+            for (const ex of extras) {
+              const exTree = await fsProvider.readDir(ex, ex).catch(() => []);
+              loadedExtras.push({ rootPath: ex, name: ex.split(/[\\/]/).pop() || ex, tree: exTree });
+            }
+            setExtraRootTrees(loadedExtras);
+          }
+        } catch {
+          appendLog(`Failed to open workspace file: ${entry.path}`);
+        }
+      } else {
+        switchWorkspaceRoot(entry.path, entry.label || entry.path.split(/[\\/]/).pop() || 'Workspace');
+      }
+    },
+    [appendLog, fsProvider, handleOpenFile, switchWorkspaceRoot]
+  );
+
+  const performCloseFolder = useCallback(() => {
+    if (workspacePath) {
+      saveWorkspaceSessionState(workspacePath, tabs, activeTabPath);
+    }
+    setWorkspacePath('');
+    setWorkspaceName('FORGEMIND');
+    setFileTree([]);
+    setExtraRoots([]);
+    setExtraRootTrees([]);
+    setTabs([]);
+    setActiveTabPath(null);
+    setTabHistory([]);
+    setTabHistoryIndex(-1);
+    setActiveSection('editor-workspace');
+    appendLog('Closed workspace folder');
+  }, [activeTabPath, appendLog, tabs, workspacePath]);
+
+  const handleOpenRecentQuickPick = useCallback(async () => {
+    const grouped = getGroupedRecentItems();
+    const all = [...grouped.workspaces, ...grouped.folders, ...grouped.files];
+    const picked = await showQuickPick(
+      'Open Recent',
+      all.map((entry) => ({
+        id: entry.path,
+        label: entry.label,
+        description: entry.path,
+        detail: entry.kind.toUpperCase(),
+      })),
+      'Type to filter recently opened files and folders...',
+      'No recently opened items.'
+    );
+    if (!picked) return;
+    const match = all.find((r) => r.path === picked.id);
+    if (match) await handleOpenRecentEntry(match);
+  }, [handleOpenRecentEntry, showQuickPick]);
+
+  const updateSettings = useCallback((patch: Partial<ForgeSettings>) => {
+    setSettings((prev) => {
+      const next = { ...prev, ...patch };
+      try {
+        localStorage.setItem('forgemind.settings', JSON.stringify(next));
+      } catch {
+        // ignore
+      }
+      return next;
+    });
+  }, []);
+
+  const handleOpenColorThemePicker = useCallback(async () => {
+    const themes = [
+      { id: 'standard', label: 'FORGEMIND Dark Modern (Default)', description: 'Balanced slate & cobalt accents' },
+      { id: 'vivid', label: 'FORGEMIND Vivid Electric', description: 'High-contrast blue/cyan highlight accents' },
+      { id: 'muted', label: 'FORGEMIND Dark Muted', description: 'Soft low-glare studio palette' },
+    ] as const;
+    const picked = await showQuickPick(
+      'Select Color Theme',
+      themes.map((t) => ({ id: t.id, label: t.label, description: t.description })),
+      'Select workbench accent theme...'
+    );
+    if (!picked) return;
+    updateSettings({ accentIntensity: picked.id as ForgeSettings['accentIntensity'] });
+    appendLog(`Theme set to ${picked.label}`);
+  }, [appendLog, showQuickPick, updateSettings]);
+
   const getExecutionContext = useCallback((): CommandExecutionContext => {
     const curTab = tabs.find((t) => t.path === activeTabPath) ?? null;
     return {
@@ -1304,6 +1660,7 @@ export const App: React.FC = () => {
       tabs,
       hasActiveTab: Boolean(curTab),
       hasDirtyTabs: tabs.some((t) => t.isDirty && !t.isDiff),
+      canReopenClosed: canReopenClosedEditor(),
       hasSelection: Boolean(selectionInfo && selectionInfo.text.length > 0),
       activeSection,
       showExplorer,
@@ -1346,147 +1703,289 @@ export const App: React.FC = () => {
 
   const handlersRef = useRef<IdeCommandHandlers | null>(null);
 
-  const updateSettings = useCallback((patch: Partial<ForgeSettings>) => {
-    setSettings((prev) => {
-      const next = { ...prev, ...patch };
-      try {
-        localStorage.setItem('forgemind.settings', JSON.stringify(next));
-      } catch {
-        // ignore
-      }
-      return next;
-    });
-  }, []);
+  const fileActionDeps = useMemo(
+    () => ({
+      newTextFile: handleNewTextFile,
+      openNewFilePrompt: () => {
+        setNewFileError(null);
+        setNewFileName('');
+        setNewFileModalOpen(true);
+      },
+      newWindow: async (profile?: string) => {
+        const res = await bridge.window.newWindow?.({
+          profile,
+          workspaceRoot: workspacePath || undefined,
+        });
+        if (res && !res.created) {
+          appendLog(res.error || 'Window open blocked (browser popup blocker or desktop IPC unavailable)');
+        } else {
+          appendLog(profile ? `Opened new window (profile: ${profile})` : 'Opened new IDE window');
+        }
+      },
+      openProfileDialog: () => {
+        setProfileError(null);
+        setNewProfileName('');
+        setProfileModalOpen(true);
+      },
+      openFileDialog: handleOpenFileDialog,
+      openFolderDialog: handlePickFolder,
+      openWorkspaceFromFile: async () => {
+        const picked = await fsProvider.pickFiles({
+          defaultPath: workspacePath || undefined,
+          multiSelections: false,
+          filters: [{ name: 'FORGEMIND Workspace', extensions: ['forgemind-workspace.json', 'json'] }],
+        });
+        const item = picked[0];
+        if (!item?.content) return;
+        try {
+          const parsed = JSON.parse(item.content) as { folders?: Array<{ path: string; name?: string }> };
+          const primary = parsed.folders?.[0];
+          if (primary?.path) {
+            switchWorkspaceRoot(primary.path, primary.name || primary.path.split(/[\\/]/).pop() || 'Workspace');
+            const extras = parsed.folders!.slice(1).map((f) => f.path);
+            setExtraRoots(extras);
+            const loadedExtras: Array<{ rootPath: string; name: string; tree: FileNode[] }> = [];
+            for (const ex of extras) {
+              const exTree = await fsProvider.readDir(ex, ex).catch(() => []);
+              loadedExtras.push({ rootPath: ex, name: ex.split(/[\\/]/).pop() || ex, tree: exTree });
+            }
+            setExtraRootTrees(loadedExtras);
+            setRecentItems(recordRecentItem({ kind: 'workspace', path: item.path, label: item.name || 'workspace' }));
+          }
+        } catch {
+          appendLog('Invalid .forgemind-workspace.json file');
+        }
+      },
+      reopenClosedEditor: async () => {
+        const closed = popClosedEditor();
+        if (!closed) return;
+        if (closed.isUntitled) {
+          const path = closed.path;
+          const displayName = closed.name || closed.path.replace(/^untitled:\/\//, '') || 'Untitled';
+          const tab: EditorTab = {
+            path,
+            relativePath: displayName,
+            name: displayName,
+            language: 'plaintext',
+            content: closed.content || '',
+            savedContent: '',
+            isDirty: Boolean(closed.content),
+            encoding: 'utf8',
+            eol: 'LF',
+            cursorLine: closed.line || 1,
+            cursorColumn: closed.column || 1,
+          };
+          setTabs((prev) => [...prev, tab]);
+          activateTabWithHistory(path);
+          setActiveSection('editor-workspace');
+          return;
+        }
+        await handleOpenFile(closed.path, closed.line || 1, closed.column || 1);
+      },
+      openRecentQuickPick: handleOpenRecentQuickPick,
+      clearRecent: () => {
+        clearStoredRecentItems();
+        setRecentItems([]);
+        appendLog('Cleared recently opened files and folders');
+      },
+      addFolderToWorkspace: async () => {
+        const picked = await fsProvider.pickFolder({ defaultPath: workspacePath || undefined });
+        if (!picked) return;
+        if (!workspacePath) {
+          switchWorkspaceRoot(picked.rootPath, picked.name);
+          return;
+        }
+        if (picked.rootPath === workspacePath || extraRoots.includes(picked.rootPath)) return;
+        const tree = await fsProvider.readDir(picked.rootPath, picked.rootPath).catch(() => []);
+        setExtraRoots((prev) => [...prev, picked.rootPath]);
+        setExtraRootTrees((prev) => [...prev, { rootPath: picked.rootPath, name: picked.name, tree }]);
+        appendLog(`Added folder to workspace: ${picked.rootPath}`);
+      },
+      saveWorkspaceAs: async () => {
+        const payload = JSON.stringify(
+          {
+            folders: [
+              ...(workspacePath ? [{ path: workspacePath, name: workspaceName }] : []),
+              ...extraRoots.map((p) => ({ path: p, name: p.split(/[\\/]/).pop() || p })),
+            ],
+            savedAt: new Date().toISOString(),
+          },
+          null,
+          2
+        );
+        const saved = await fsProvider.saveAs({
+          defaultName: `${workspaceName || 'forgemind'}.forgemind-workspace.json`,
+          content: payload,
+        });
+        if (!saved.canceled && saved.path) {
+          setRecentItems(
+            recordRecentItem({
+              kind: 'workspace',
+              path: saved.path,
+              label: saved.name || saved.path.split(/[\\/]/).pop() || 'workspace',
+            })
+          );
+          appendLog(`Workspace saved: ${saved.path}`);
+        }
+      },
+      duplicateWorkspace: async () => {
+        await bridge.window.newWindow?.({ workspaceRoot: workspacePath || undefined });
+        appendLog(`Duplicated workspace window for ${workspacePath}`);
+      },
+      saveActiveFile: () => void handleSaveTab(),
+      saveAsActiveFile: () => void handleSaveAsTab(),
+      saveAllFiles: handleSaveAllFiles,
+      copyActiveFilePath: async () => {
+        if (!activeTabObj) return;
+        await navigator.clipboard?.writeText(activeTabObj.path).catch(() => {});
+        appendLog(`Copied path: ${activeTabObj.path}`);
+      },
+      copyActiveRelativePath: async () => {
+        if (!activeTabObj) return;
+        await navigator.clipboard?.writeText(activeTabObj.relativePath).catch(() => {});
+        appendLog(`Copied relative path: ${activeTabObj.relativePath}`);
+      },
+      revealActiveFileInExplorer: async () => {
+        const target = activeTabObj && !activeTabObj.path.startsWith('untitled://') ? activeTabObj.path : workspacePath;
+        if (!target) return;
+        await fsProvider.revealInExplorer(target);
+      },
+      shareWorkspacePath: async () => {
+        await navigator.clipboard?.writeText(workspacePath).catch(() => {});
+        appendLog(`Copied workspace path: ${workspacePath}`);
+      },
+      shareWorkspaceSummary: async () => {
+        const summary = [
+          `Project: ${workspaceName}`,
+          `Path: ${workspacePath}`,
+          `Branch: ${gitStatus.branch}`,
+          `Open Tabs: ${tabs.map((t) => t.relativePath).join(', ') || 'none'}`,
+        ].join('\n');
+        await navigator.clipboard?.writeText(summary).catch(() => {});
+        appendLog('Copied workspace summary to clipboard');
+      },
+      toggleAutoSave: () => {
+        const next = !settings.autoSave;
+        updateSettings({ autoSave: next });
+        appendLog(`Auto Save ${next ? 'enabled' : 'disabled'}`);
+      },
+      openColorThemePicker: handleOpenColorThemePicker,
+      openSettingsJson: () => {
+        openVirtualTab('settings://user-settings.json', 'settings.json', JSON.stringify(settings, null, 2), 'json');
+      },
+      revertActiveFile: async () => {
+        if (!activeTabObj || activeTabObj.path.startsWith('untitled://')) return;
+        const rootOwner = activeTabObj.rootPath || workspacePath || activeTabObj.path;
+        const disk = await fsProvider.readFile(rootOwner, activeTabObj.path);
+        setTabs((prev) =>
+          prev.map((t) =>
+            t.path === activeTabObj.path
+              ? {
+                  ...t,
+                  content: disk.content,
+                  savedContent: disk.content,
+                  isDirty: false,
+                  mtimeMs: disk.mtimeMs,
+                }
+              : t
+          )
+        );
+        appendLog(`Reverted ${activeTabObj.relativePath} from disk`);
+      },
+      closeActiveEditor: () => handleRequestCloseTab(),
+      closeFolder: () => {
+        const hasDirty = tabs.some((t) => t.isDirty && !t.isDiff);
+        if (hasDirty) {
+          setPendingCloseDecision({ kind: 'folder' });
+          return;
+        }
+        performCloseFolder();
+      },
+      closeWindow: () => {
+        const hasDirty = tabs.some((t) => t.isDirty && !t.isDiff);
+        if (hasDirty) {
+          setPendingCloseDecision({ kind: 'window' });
+          return;
+        }
+        if (bridge.isDesktop) {
+          bridge.window.close();
+        } else {
+          appendLog('Close Window is a native desktop shell action (not allowed by browser security)');
+        }
+      },
+      exitApp: () => {
+        const hasDirty = tabs.some((t) => t.isDirty && !t.isDiff);
+        if (hasDirty) {
+          setPendingCloseDecision({ kind: 'window' });
+          return;
+        }
+        if (bridge.isDesktop && bridge.window.exit) {
+          void bridge.window.exit();
+        } else {
+          appendLog('Exit Application requires Electron desktop runtime');
+        }
+      },
+    }),
+    [
+      activateTabWithHistory,
+      activeTabObj,
+      appendLog,
+      bridge,
+      extraRoots,
+      fsProvider,
+      gitStatus.branch,
+      handleNewTextFile,
+      handleOpenColorThemePicker,
+      handleOpenFile,
+      handleOpenFileDialog,
+      handleOpenRecentQuickPick,
+      handlePickFolder,
+      handleRequestCloseTab,
+      handleSaveAllFiles,
+      handleSaveAsTab,
+      handleSaveTab,
+      openVirtualTab,
+      performCloseFolder,
+      settings,
+      switchWorkspaceRoot,
+      tabs,
+      updateSettings,
+      workspaceName,
+      workspacePath,
+    ]
+  );
 
   handlersRef.current = {
-    newTextFile: handleNewTextFile,
-    openNewFileDialog: () => {
-      setNewFileError(null);
-      setNewFileName('');
-      setNewFileModalOpen(true);
-    },
-    newWindow: async (profile?: string) => {
-      const res = await bridge.window.newWindow?.({
-        profile,
-        workspaceRoot: workspacePath || undefined,
-      });
-      if (res && !res.created) {
-        appendLog(res.error || 'Window open blocked (browser popup blocker or desktop IPC unavailable)');
-      } else {
-        appendLog(profile ? `Opened new window (profile: ${profile})` : 'Opened new IDE window');
-      }
-    },
-    openProfileWindowDialog: () => {
-      setProfileError(null);
-      setNewProfileName('');
-      setProfileModalOpen(true);
-    },
-    openFileDialog: handleOpenFileDialog,
-    openFolderDialog: handlePickFolder,
-    openWorkspaceFileDialog: async () => {
-      if (!bridge.workspace.pickFile) return;
-      const picked = await bridge.workspace.pickFile();
-      if (!picked?.content) return;
-      try {
-        const parsed = JSON.parse(picked.content) as { folders?: Array<{ path: string; name?: string }> };
-        const primary = parsed.folders?.[0];
-        if (primary?.path) {
-          switchWorkspaceRoot(primary.path, primary.name || primary.path.split(/[\\/]/).pop() || 'Workspace');
-          setExtraRoots(parsed.folders!.slice(1).map((f) => f.path));
-          setRecentItems(recordRecentItem({ kind: 'workspace', path: picked.path, label: picked.path.split(/[\\/]/).pop() || 'workspace' }));
-        }
-      } catch {
-        appendLog('Invalid .forgemind-workspace.json file');
-      }
-    },
-    addFolderToWorkspace: async () => {
-      const picked = await bridge.workspace.pickFolder();
-      if (!picked) return;
-      setExtraRoots((prev) => (prev.includes(picked.rootPath) ? prev : [...prev, picked.rootPath]));
-      appendLog(`Added folder to workspace: ${picked.rootPath}`);
-    },
-    saveWorkspaceAs: async () => {
-      const payload = JSON.stringify(
-        {
-          folders: [
-            { path: workspacePath, name: workspaceName },
-            ...extraRoots.map((p) => ({ path: p })),
-          ],
-          savedAt: new Date().toISOString(),
-        },
-        null,
-        2
-      );
-      const saved = await bridge.workspace.saveFileDialog?.(
-        `${workspaceName}.forgemind-workspace.json`,
-        payload
-      );
-      if (saved && !saved.canceled && saved.path) appendLog(`Workspace saved: ${saved.path}`);
-    },
-    duplicateWorkspace: async () => {
-      await bridge.window.newWindow?.({ workspaceRoot: workspacePath });
-      appendLog(`Duplicated workspace window for ${workspacePath}`);
-    },
-    saveActiveFile: () => handleSaveTab(),
-    saveAsActiveFile: () => handleSaveAsTab(),
-    saveAllFiles: handleSaveAllFiles,
-    shareWorkspacePath: async () => {
-      await navigator.clipboard?.writeText(workspacePath).catch(() => {});
-      appendLog(`Copied workspace path: ${workspacePath}`);
-    },
-    shareActiveFilePath: async () => {
-      if (!activeTabObj) return;
-      await navigator.clipboard?.writeText(activeTabObj.path).catch(() => {});
-      appendLog(`Copied file path: ${activeTabObj.path}`);
-    },
-    shareWorkspaceSummary: async () => {
-      const summary = [
-        `Project: ${workspaceName}`,
-        `Path: ${workspacePath}`,
-        `Branch: ${gitStatus.branch}`,
-        `Open Tabs: ${tabs.map((t) => t.relativePath).join(', ') || 'none'}`,
-      ].join('\n');
-      await navigator.clipboard?.writeText(summary).catch(() => {});
-      appendLog('Copied workspace summary to clipboard');
-    },
-    toggleAutoSave: () => {
-      const next = !settings.autoSave;
-      updateSettings({ autoSave: next });
-      appendLog(`Auto Save ${next ? 'enabled' : 'disabled'}`);
-    },
-    revertActiveFile: async () => {
-      if (!activeTabObj || !workspacePath || activeTabObj.path.startsWith('untitled://')) return;
-      const disk = await bridge.workspace.readFile(workspacePath, activeTabObj.path);
-      setTabs((prev) =>
-        prev.map((t) =>
-          t.path === activeTabObj.path
-            ? { ...t, content: disk.content, savedContent: disk.content, isDirty: false }
-            : t
-        )
-      );
-      appendLog(`Reverted ${activeTabObj.relativePath} from disk`);
-    },
-    closeActiveEditor: () => handleRequestCloseTab(),
-    closeFolder: () => {
-      setTabs([]);
-      setActiveTabPath(null);
-      setActiveSection('project-home');
-      appendLog(`Closed folder session tabs for ${workspaceName}`);
-    },
-    closeWindow: () => {
-      if (bridge.isDesktop) {
-        bridge.window.close();
-      } else {
-        appendLog('Close Window is a native desktop shell action (not allowed by browser security)');
-      }
-    },
-    exitApp: () => {
-      if (bridge.isDesktop && bridge.window.exit) {
-        void bridge.window.exit();
-      } else {
-        appendLog('Exit Application requires Electron desktop runtime');
-      }
-    },
+    newTextFile: fileActionDeps.newTextFile,
+    openNewFileDialog: fileActionDeps.openNewFilePrompt,
+    newWindow: fileActionDeps.newWindow,
+    openProfileWindowDialog: fileActionDeps.openProfileDialog,
+    openFileDialog: fileActionDeps.openFileDialog,
+    openFolderDialog: fileActionDeps.openFolderDialog,
+    openWorkspaceFileDialog: fileActionDeps.openWorkspaceFromFile,
+    addFolderToWorkspace: fileActionDeps.addFolderToWorkspace,
+    saveWorkspaceAs: fileActionDeps.saveWorkspaceAs,
+    duplicateWorkspace: fileActionDeps.duplicateWorkspace,
+    saveActiveFile: fileActionDeps.saveActiveFile,
+    saveAsActiveFile: fileActionDeps.saveAsActiveFile,
+    saveAllFiles: fileActionDeps.saveAllFiles,
+    shareWorkspacePath: fileActionDeps.shareWorkspacePath,
+    shareActiveFilePath: fileActionDeps.copyActiveFilePath,
+    shareWorkspaceSummary: fileActionDeps.shareWorkspaceSummary,
+    toggleAutoSave: fileActionDeps.toggleAutoSave,
+    revertActiveFile: fileActionDeps.revertActiveFile,
+    closeActiveEditor: fileActionDeps.closeActiveEditor,
+    closeFolder: fileActionDeps.closeFolder,
+    closeWindow: fileActionDeps.closeWindow,
+    exitApp: fileActionDeps.exitApp,
+    fileMenuAction: (actionId, args) =>
+      runFileAction(actionId, fileActionDeps, args as { profileId?: string } | undefined),
+    reopenClosedEditor: fileActionDeps.reopenClosedEditor,
+    openRecentQuickPick: fileActionDeps.openRecentQuickPick,
+    clearRecent: fileActionDeps.clearRecent,
+    revealInExplorer: fileActionDeps.revealActiveFileInExplorer,
+    openColorTheme: fileActionDeps.openColorThemePicker,
+    openSettingsJson: fileActionDeps.openSettingsJson,
     openCommandPalette: () => {
       setPaletteMode('commands');
       setCommandPaletteOpen(true);
@@ -1868,6 +2367,181 @@ export const App: React.FC = () => {
     };
   }, [runDebugMenuAction, runHelpMenuAction, runTerminalMenuAction]);
 
+  // Menu listener for File menu (`menu:file`)
+  useEffect(() => {
+    return window.api?.onMenuFile?.((payload) => {
+      if (typeof payload === 'string') {
+        void handlersRef.current?.fileMenuAction?.(payload as FileActionId);
+        return;
+      }
+      if (payload.actionId === 'file.openRecentEntry' && payload.path) {
+        const entry: RecentEntry = {
+          kind: (payload.kind as RecentEntry['kind']) || 'file',
+          path: payload.path,
+          label: payload.label || payload.path.split(/[\\/]/).pop() || payload.path,
+          openedAt: new Date().toISOString(),
+        };
+        void handleOpenRecentEntry(entry);
+        return;
+      }
+      void handlersRef.current?.fileMenuAction?.(
+        payload.actionId as FileActionId,
+        payload.profileId ? { profileId: payload.profileId } : undefined
+      );
+    });
+  }, [handleOpenRecentEntry]);
+
+  // Sync window title dirty dot ("● "), Electron `file:state`, and persisted workspace session
+  useEffect(() => {
+    const dirtyTabs = tabs.filter((t) => !t.isDiff && t.isDirty);
+    const curTab = tabs.find((t) => t.path === activeTabPath) ?? null;
+    const activeFileKind: 'none' | 'untitled' | 'saved' = !curTab
+      ? 'none'
+      : curTab.path.startsWith('untitled://')
+        ? 'untitled'
+        : 'saved';
+    const titlePrefix = dirtyTabs.length > 0 ? '● ' : '';
+    const titleLabel = curTab
+      ? `${curTab.name} — ${workspaceName || 'FORGEMIND'}`
+      : `${workspaceName || 'FORGEMIND'}`;
+    const fullTitle = `${titlePrefix}${titleLabel}`;
+    if (typeof document !== 'undefined') document.title = fullTitle;
+    void window.api?.setWindowTitle?.(fullTitle);
+
+    window.api?.sendFileState?.({
+      hasWorkspace: Boolean(workspacePath),
+      activeFileKind,
+      dirtyCount: dirtyTabs.length,
+      activeDirty: Boolean(curTab?.isDirty),
+      autoSave: Boolean(settings.autoSave),
+      canReopenClosed: canReopenClosedEditor(),
+      profiles: profiles.map((p) => ({ id: p.id, name: p.name })),
+      recent: getGroupedRecentItems(),
+    });
+    if (workspacePath) {
+      saveWorkspaceSessionState(workspacePath, tabs, activeTabPath);
+    }
+    commandRegistry.notifyChange();
+  }, [activeTabPath, commandRegistry, profiles, recentItems, settings.autoSave, tabs, workspaceName, workspacePath]);
+
+  // Auto Save: debounced (1000ms) + save on window blur when enabled
+  useEffect(() => {
+    if (!settings.autoSave) return;
+    const dirtyRealTabs = tabs.filter(
+      (t) =>
+        t.isDirty &&
+        !t.isDiff &&
+        !t.binary &&
+        !t.tooLarge &&
+        !t.path.startsWith('untitled://') &&
+        !t.path.startsWith('welcome://') &&
+        !t.path.startsWith('settings://')
+    );
+    if (dirtyRealTabs.length === 0) return;
+    const timer = setTimeout(() => {
+      for (const t of dirtyRealTabs) {
+        void handleSaveTab(t.path);
+      }
+    }, 1000);
+    const onBlur = () => {
+      for (const t of dirtyRealTabs) {
+        void handleSaveTab(t.path);
+      }
+    };
+    window.addEventListener('blur', onBlur);
+    return () => {
+      clearTimeout(timer);
+      window.removeEventListener('blur', onBlur);
+    };
+  }, [handleSaveTab, settings.autoSave, tabs]);
+
+  // Real-time FS watcher (`chokidar` -> `fs:changed`): silent reload clean tabs, warn on dirty external edits
+  useEffect(() => {
+    return window.api?.onFsChanged?.((events: FsWatchEvent[]) => {
+      let needsTreeRefresh = false;
+      for (const ev of events) {
+        if (ev.event === 'add' || ev.event === 'unlink' || ev.event === 'addDir' || ev.event === 'unlinkDir') {
+          needsTreeRefresh = true;
+        }
+        if (ev.event === 'change') {
+          const norm = ev.path.replace(/\\/g, '/').toLowerCase();
+          const match = tabs.find(
+            (t) => !t.isDiff && !t.path.startsWith('untitled://') && t.path.replace(/\\/g, '/').toLowerCase() === norm
+          );
+          if (match) {
+            if (!match.isDirty) {
+              const rootOwner = match.rootPath || workspacePath || match.path;
+              void fsProvider.readFile(rootOwner, match.path).then((disk) => {
+                setTabs((prev) =>
+                  prev.map((t) =>
+                    t.path === match.path && !t.isDirty
+                      ? {
+                          ...t,
+                          content: disk.content,
+                          savedContent: disk.content,
+                          mtimeMs: disk.mtimeMs,
+                        }
+                      : t
+                  )
+                );
+              }).catch(() => {});
+            } else {
+              setExternalConflictPaths((prev) => ({ ...prev, [match.path]: true }));
+              appendLog(`[Conflict] ${match.relativePath} changed on disk while buffer has unsaved edits.`);
+            }
+          }
+        }
+      }
+      if (needsTreeRefresh && workspacePath) {
+        void refreshWorkspace(workspacePath);
+      }
+    });
+  }, [appendLog, fsProvider, refreshWorkspace, tabs, workspacePath]);
+
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
+
+  // Prune missing local recent paths once & handle OS `open-file` / CLI argv + window close dirty prompt
+  useEffect(() => {
+    if (window.api?.fs?.pathExists) {
+      void pruneMissingRecentItems((p) =>
+        p.startsWith('browser://') ? Promise.resolve(true) : window.api!.fs!.pathExists(p)
+      ).then(setRecentItems).catch(() => {});
+    }
+    const handleOsPath = (item: { path: string; isDirectory: boolean }) => {
+      if (item.isDirectory) {
+        switchWorkspaceRoot(item.path, item.path.split(/[\\/]/).pop() || 'Workspace');
+      } else {
+        void handleOpenFile(item.path, 1);
+      }
+    };
+    void window.api?.consumeOsOpenPaths?.().then((items) => {
+      for (const item of items || []) handleOsPath(item);
+    }).catch(() => {});
+    const unsubOs = window.api?.onOsOpenPath?.(handleOsPath);
+    const unsubClose = window.api?.onWindowRequestClose?.(() => {
+      const hasDirty = tabsRef.current.some((t) => t.isDirty && !t.isDiff);
+      if (hasDirty) {
+        setPendingCloseDecision({ kind: 'window' });
+      } else {
+        void window.api?.confirmWindowClose?.();
+      }
+    });
+    const onBeforeUnload = (e: BeforeUnloadEvent) => {
+      if (tabsRef.current.some((t) => t.isDirty && !t.isDiff)) {
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', onBeforeUnload);
+    return () => {
+      unsubOs?.();
+      unsubClose?.();
+      window.removeEventListener('beforeunload', onBeforeUnload);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   // Subscribe to DebugService + TerminalService + DAP events + push run/terminal state to Electron menu
   useEffect(() => {
     const unsubDbg = debugService.subscribe(() => {
@@ -2104,11 +2778,7 @@ export const App: React.FC = () => {
     profiles,
     recentItems,
     onOpenRecent: (item) => {
-      if (item.kind === 'file') {
-        void handleOpenFile(item.path, 1);
-      } else {
-        switchWorkspaceRoot(item.path, item.label);
-      }
+      void handleOpenRecentEntry(item);
     },
     onClearRecent: () => {
       clearStoredRecentItems();
@@ -2135,6 +2805,88 @@ export const App: React.FC = () => {
       },
     },
   });
+
+  const explorerSharedProps = {
+    extraRoots: extraRootTrees,
+    onLoadDirChildren: handleLoadDirChildren,
+    onCreateEntry: async (parentPath: string, name: string, kind: 'file' | 'directory') => {
+      const targetRoot = extraRootTrees.find((r) => parentPath.startsWith(r.rootPath))?.rootPath || workspacePath;
+      if (!targetRoot) return;
+      if (kind === 'directory') {
+        await fsProvider.createFolder(targetRoot, parentPath, name);
+      } else {
+        await fsProvider.createFile(targetRoot, parentPath, name, true);
+      }
+      appendLog(`Created ${kind}: ${name}`);
+      if (targetRoot === workspacePath) {
+        void refreshWorkspace(workspacePath);
+      } else {
+        void handleLoadDirChildren(targetRoot, parentPath);
+      }
+    },
+    onRenameEntry: async (oldPath: string, newName: string) => {
+      const targetRoot = extraRootTrees.find((r) => oldPath.startsWith(r.rootPath))?.rootPath || workspacePath;
+      if (!targetRoot) return;
+      const res = await fsProvider.renameEntry(targetRoot, oldPath, newName);
+      setTabs((prev) =>
+        prev.map((t) =>
+          t.path === oldPath
+            ? {
+                ...t,
+                path: res.newPath,
+                relativePath: res.relativePath || newName,
+                name: newName,
+                language: detectMonacoLanguage(newName),
+              }
+            : t
+        )
+      );
+      if (activeTabPath === oldPath) setActiveTabPath(res.newPath);
+      appendLog(`Renamed to ${newName}`);
+      void refreshWorkspace(workspacePath);
+    },
+    onDeleteEntry: async (targetPath: string) => {
+      const targetRoot = extraRootTrees.find((r) => targetPath.startsWith(r.rootPath))?.rootPath || workspacePath;
+      if (!targetRoot) return;
+      await fsProvider.trashEntry(targetRoot, targetPath);
+      handleCloseTab(targetPath);
+      appendLog(`Moved to Trash: ${targetPath.split(/[\\/]/).pop() || targetPath}`);
+      void refreshWorkspace(workspacePath);
+    },
+    onMoveOrCopyEntry: async (sourcePath: string, destDirPath: string, mode: 'move' | 'copy') => {
+      const targetRoot = extraRootTrees.find((r) => destDirPath.startsWith(r.rootPath))?.rootPath || workspacePath;
+      if (!targetRoot) return;
+      const res = await fsProvider.moveOrCopy(targetRoot, sourcePath, destDirPath, mode);
+      if (mode === 'move') {
+        setTabs((prev) =>
+          prev.map((t) => (t.path === sourcePath ? { ...t, path: res.newPath, relativePath: res.relativePath } : t))
+        );
+        if (activeTabPath === sourcePath) setActiveTabPath(res.newPath);
+      }
+      appendLog(`${mode === 'copy' ? 'Copied' : 'Moved'} entry to ${destDirPath}`);
+      void refreshWorkspace(workspacePath);
+    },
+    onDropExternalPaths: async (sourcePaths: string[], destDirPath: string) => {
+      if (window.api?.fs?.copyExternal) {
+        const res = await window.api.fs.copyExternal(sourcePaths, destDirPath, [workspacePath, ...extraRoots].filter(Boolean));
+        appendLog(`Imported ${res.copied.length} external item(s)`);
+        void refreshWorkspace(workspacePath);
+      }
+    },
+    onRevealInExplorer: async (targetPath: string) => {
+      await fsProvider.revealInExplorer(targetPath);
+    },
+    onOpenInTerminal: (dirPath: string) => {
+      setShowTerminal(true);
+      setRequestedTerminalTab({ tab: 'terminal', seq: Date.now() });
+      appendLog(`Terminal target: ${dirPath}`);
+    },
+    onOpenFolder: () => void handlePickFolder(),
+    onOpenRecent: () => void handleOpenRecentQuickPick(),
+    onSelectedDirChange: (dir: string) => {
+      selectedExplorerDirRef.current = dir;
+    },
+  };
 
   const queryParams = typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null;
   if (queryParams?.get('processExplorer') === '1') {
@@ -2190,8 +2942,83 @@ export const App: React.FC = () => {
         onSaveFile={() => handleSaveTab()}
         onMinimize={() => bridge.window.minimize()}
         onMaximize={() => bridge.window.maximize()}
-        onClose={() => bridge.window.close()}
+        onClose={() => void handlersRef.current?.closeWindow()}
       />
+
+      {fsProvider.isLimitedBrowser && !limitedBannerDismissed && (
+        <div
+          role="status"
+          className="flex shrink-0 items-center justify-between border-b border-amber-500/30 bg-amber-950/50 px-3 py-1 text-[11.5px] text-amber-200"
+        >
+          <span>Limited mode: run the desktop app for full file access</span>
+          <button
+            type="button"
+            onClick={() => setLimitedBannerDismissed(true)}
+            className="rounded px-1.5 py-0.5 text-[11px] hover:bg-amber-900/60"
+          >
+            Dismiss
+          </button>
+        </div>
+      )}
+
+      {trustPromptRoot && !workspaceTrusted && (
+        <div className="flex shrink-0 items-center justify-between border-b border-[#0078D4]/40 bg-[#0A2540] px-3 py-1.5 text-[11.5px] text-[#E5E5E5]">
+          <span>
+            Workspace Trust: Do you trust the authors of <strong className="font-semibold">{trustPromptRoot.name}</strong>? Untrusted folders run in Restricted Mode (no automatic scripts/tasks).
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => {
+                trustWorkspace(trustPromptRoot.rootPath);
+                setWorkspaceTrusted(true);
+                setTrustPromptRoot(null);
+                appendLog(`Trusted workspace: ${trustPromptRoot.rootPath}`);
+              }}
+              className="rounded bg-[#0078D4] px-2.5 py-0.5 text-[11px] font-medium text-white hover:bg-[#1084DD]"
+            >
+              Trust Folder
+            </button>
+            <button
+              type="button"
+              onClick={() => setTrustPromptRoot(null)}
+              className="rounded border border-[#3C3C3C] px-2.5 py-0.5 text-[11px] text-[#CCCCCC] hover:bg-[#2A2D34]"
+            >
+              Restricted Mode
+            </button>
+          </div>
+        </div>
+      )}
+
+      {activeTab && externalConflictPaths[activeTab.path] && (
+        <div className="flex shrink-0 items-center justify-between border-b border-rose-500/40 bg-rose-950/60 px-3 py-1 text-[11.5px] text-rose-100">
+          <span>
+            Conflict: <span className="font-mono">{activeTab.name}</span> was modified externally on disk while you have unsaved edits.
+          </span>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => void handlersRef.current?.revertActiveFile()}
+              className="rounded bg-rose-700 px-2 py-0.5 text-[11px] text-white hover:bg-rose-600"
+            >
+              Reload from Disk
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setExternalConflictPaths((prev) => {
+                  const next = { ...prev };
+                  delete next[activeTab.path];
+                  return next;
+                });
+              }}
+              className="rounded border border-rose-400/40 px-2 py-0.5 text-[11px] text-rose-100 hover:bg-rose-900/50"
+            >
+              Keep My Changes
+            </button>
+          </div>
+        </div>
+      )}
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {!zenMode && (
@@ -2268,22 +3095,7 @@ export const App: React.FC = () => {
                     onSearchContent={(q) => bridge.workspace.searchFiles(workspacePath, q)}
                     onReplaceInFiles={handleReplaceInFiles}
                     onRefresh={() => refreshWorkspace(workspacePath)}
-                    onCreateEntry={async (parentPath, name, kind) => {
-                      await bridge.workspace.createEntry(workspacePath, parentPath, name, kind);
-                      appendLog(`Created ${kind}: ${name}`);
-                      refreshWorkspace(workspacePath);
-                    }}
-                    onRenameEntry={async (oldPath, newName) => {
-                      await bridge.workspace.renameEntry(workspacePath, oldPath, newName);
-                      appendLog(`Renamed to ${newName}`);
-                      refreshWorkspace(workspacePath);
-                    }}
-                    onDeleteEntry={async (targetPath) => {
-                      await bridge.workspace.deleteEntry(workspacePath, targetPath);
-                      handleCloseTab(targetPath);
-                      appendLog(`Deleted entry`);
-                      refreshWorkspace(workspacePath);
-                    }}
+                    {...explorerSharedProps}
                   />
                 )}
               </div>
@@ -2385,6 +3197,7 @@ export const App: React.FC = () => {
                   const res = await bridge.debug?.evaluate(expr, debugSnapshot.activeFrameIndex);
                   return res && !res.isError ? res.result : null;
                 }}
+                onForceOpenTab={handleForceOpenTab}
                 welcomeContext={{
                   recentEntries: recentItems,
                   showWelcomeOnStartup,
@@ -2418,8 +3231,12 @@ export const App: React.FC = () => {
                   onOpenFile: () => void handleOpenFileDialog(),
                   onOpenFolder: () => void handlePickFolder(),
                   onOpenRecent: (p, kind) => {
-                    if (kind === 'file') void handleOpenFile(p, 1);
-                    else switchWorkspaceRoot(p, p.split(/[/\\]/).pop() || p);
+                    void handleOpenRecentEntry({
+                      kind,
+                      path: p,
+                      label: p.split(/[/\\]/).pop() || p,
+                      openedAt: new Date().toISOString(),
+                    });
                   },
                   onRunCommand: (cmdId) => {
                     void commandExecutor.execute(cmdId, getExecutionContext());
@@ -2450,19 +3267,7 @@ export const App: React.FC = () => {
                     onSearchContent={(q) => bridge.workspace.searchFiles(workspacePath, q)}
                     onReplaceInFiles={handleReplaceInFiles}
                     onRefresh={() => refreshWorkspace(workspacePath)}
-                    onCreateEntry={async (parentPath, name, kind) => {
-                      await bridge.workspace.createEntry(workspacePath, parentPath, name, kind);
-                      refreshWorkspace(workspacePath);
-                    }}
-                    onRenameEntry={async (oldPath, newName) => {
-                      await bridge.workspace.renameEntry(workspacePath, oldPath, newName);
-                      refreshWorkspace(workspacePath);
-                    }}
-                    onDeleteEntry={async (targetPath) => {
-                      await bridge.workspace.deleteEntry(workspacePath, targetPath);
-                      handleCloseTab(targetPath);
-                      refreshWorkspace(workspacePath);
-                    }}
+                    {...explorerSharedProps}
                   />
                 </div>
               </div>
@@ -2710,6 +3515,82 @@ export const App: React.FC = () => {
         pendingChord={pendingChord}
         zoomLevel={zoomLevel}
         columnSelection={columnSelectionMode}
+        workspaceTrusted={workspaceTrusted}
+        onTrustWorkspace={() => {
+          if (workspacePath) {
+            trustWorkspace(workspacePath);
+            setWorkspaceTrusted(true);
+            setTrustPromptRoot(null);
+            appendLog(`Trusted workspace: ${workspacePath}`);
+          }
+        }}
+        onChangeEncoding={async () => {
+          if (!activeTab) return;
+          const picked = await showQuickPick(
+            'Select File Encoding',
+            [
+              { id: 'utf8', label: 'UTF-8', description: 'Standard Unicode without BOM' },
+              { id: 'utf8bom', label: 'UTF-8 with BOM', description: 'UTF-8 with byte-order mark' },
+              { id: 'utf16le', label: 'UTF-16 LE', description: 'Little-endian UTF-16' },
+            ],
+            'Select encoding for next save...'
+          );
+          if (!picked) return;
+          const nextEnc = picked.id as FileEncoding;
+          setTabs((prev) =>
+            prev.map((t) =>
+              t.path === activeTab.path ? { ...t, encoding: nextEnc, isDirty: true } : t
+            )
+          );
+        }}
+        onChangeEol={async () => {
+          if (!activeTab) return;
+          const picked = await showQuickPick(
+            'Select End of Line Sequence',
+            [
+              { id: 'LF', label: 'LF', description: 'Unix / macOS (\\n)' },
+              { id: 'CRLF', label: 'CRLF', description: 'Windows (\\r\\n)' },
+            ],
+            'Select line ending sequence...'
+          );
+          if (!picked) return;
+          const nextEol = picked.id as FileEol;
+          setTabs((prev) =>
+            prev.map((t) =>
+              t.path === activeTab.path ? { ...t, eol: nextEol, isDirty: true } : t
+            )
+          );
+        }}
+        onChangeLanguage={async () => {
+          if (!activeTab) return;
+          const langs = [
+            'plaintext',
+            'typescript',
+            'javascript',
+            'python',
+            'json',
+            'markdown',
+            'html',
+            'css',
+            'rust',
+            'go',
+            'cpp',
+            'shell',
+            'sql',
+            'yaml',
+          ];
+          const picked = await showQuickPick(
+            'Select Language Mode',
+            langs.map((l) => ({ id: l, label: l })),
+            'Select language mode for active editor...'
+          );
+          if (!picked) return;
+          setTabs((prev) =>
+            prev.map((t) =>
+              t.path === activeTab.path ? { ...t, language: picked.id } : t
+            )
+          );
+        }}
         onToggleColumnSelection={() => {
           void editorService.runSelectionAction('selection.columnSelectionMode');
         }}
@@ -3020,12 +3901,180 @@ export const App: React.FC = () => {
                 onClick={async () => {
                   const p = unsavedCloseTab.path;
                   setUnsavedCloseTab(null);
-                  await handleSaveTab(p);
-                  handleCloseTab(p);
+                  const saved = await handleSaveTab(p);
+                  if (saved) handleCloseTab(p);
                 }}
                 className="rounded bg-[#0078D4] px-3 py-1 text-xs font-medium text-white hover:bg-[#1084DD]"
               >
                 Save
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Save Conflict / Mtime Guard Modal */}
+      {conflictModal && (
+        <div
+          data-focus-zone="dialog"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          onMouseDown={() => setConflictModal(null)}
+        >
+          <div
+            role="dialog"
+            aria-label="File Modified on Disk"
+            onMouseDown={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-md border border-[#3C3C3C] bg-[#202022] p-4 shadow-2xl"
+          >
+            <h3 className="text-sm font-medium text-[#E5E5E5]">
+              Failed to save &apos;{conflictModal.tab.name}&apos;: Newer content on disk
+            </h3>
+            <p className="mt-1 text-xs text-[#9CA3AF]">
+              The file has been modified externally since you opened it. Choose whether to overwrite disk changes, compare differences, or cancel.
+            </p>
+            <div className="mt-4 flex flex-wrap justify-end gap-2">
+              {conflictModal.diskContent !== undefined && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    const m = conflictModal;
+                    setConflictModal(null);
+                    handleOpenEditDiff(m.tab.relativePath, m.diskContent || '', m.tab.content);
+                  }}
+                  className="rounded border border-[#2B2B2B] px-3 py-1 text-xs text-[#CCCCCC] hover:bg-[#2A2D34]"
+                >
+                  Compare
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setConflictModal(null)}
+                className="rounded border border-[#2B2B2B] px-3 py-1 text-xs text-[#CCCCCC] hover:bg-[#2A2D34]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const targetPath = conflictModal.tab.path;
+                  setConflictModal(null);
+                  await handleSaveTab(targetPath, true);
+                }}
+                className="rounded bg-amber-600 px-3 py-1 text-xs font-medium text-white hover:bg-amber-500"
+              >
+                Overwrite
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Pending Close Folder / Close Window Dirty Confirmation */}
+      {pendingCloseDecision && (
+        <div
+          data-focus-zone="dialog"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          onMouseDown={() => setPendingCloseDecision(null)}
+        >
+          <div
+            role="dialog"
+            aria-label="Unsaved Workspace Changes"
+            onMouseDown={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-md border border-[#3C3C3C] bg-[#202022] p-4 shadow-2xl"
+          >
+            <h3 className="text-sm font-medium text-[#E5E5E5]">
+              {pendingCloseDecision.kind === 'folder'
+                ? 'Save unsaved files before closing workspace folder?'
+                : 'Save unsaved files before closing FORGEMIND?'}
+            </h3>
+            <p className="mt-1 text-xs text-[#868686]">
+              {tabs.filter((t) => t.isDirty && !t.isDiff).length} unsaved file(s) will lose changes if not saved.
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  const kind = pendingCloseDecision.kind;
+                  setPendingCloseDecision(null);
+                  if (kind === 'folder') {
+                    performCloseFolder();
+                  } else if (bridge.isDesktop) {
+                    void window.api?.confirmWindowClose?.();
+                    bridge.window.close();
+                  }
+                }}
+                className="rounded border border-[#2B2B2B] px-3 py-1 text-xs text-[#CCCCCC] hover:bg-[#2A2D34]"
+              >
+                Don&apos;t Save
+              </button>
+              <button
+                type="button"
+                onClick={() => setPendingCloseDecision(null)}
+                className="rounded border border-[#2B2B2B] px-3 py-1 text-xs text-[#CCCCCC] hover:bg-[#2A2D34]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const kind = pendingCloseDecision.kind;
+                  setPendingCloseDecision(null);
+                  await handleSaveAllFiles();
+                  if (kind === 'folder') {
+                    performCloseFolder();
+                  } else if (bridge.isDesktop) {
+                    void window.api?.confirmWindowClose?.();
+                    bridge.window.close();
+                  }
+                }}
+                className="rounded bg-[#0078D4] px-3 py-1 text-xs font-medium text-white hover:bg-[#1084DD]"
+              >
+                Save All
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Missing Recent Item Dialog */}
+      {missingRecentTarget && (
+        <div
+          data-focus-zone="dialog"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          onMouseDown={() => setMissingRecentTarget(null)}
+        >
+          <div
+            role="dialog"
+            aria-label="Recent Path Not Found"
+            onMouseDown={(e) => e.stopPropagation()}
+            className="w-full max-w-md rounded-md border border-[#3C3C3C] bg-[#202022] p-4 shadow-2xl"
+          >
+            <h3 className="text-sm font-medium text-[#E5E5E5]">Path no longer exists</h3>
+            <p className="mt-1 break-all font-mono text-[11px] text-[#9CA3AF]">
+              {missingRecentTarget.path}
+            </p>
+            <p className="mt-2 text-xs text-[#868686]">
+              This file or folder could not be found (or browser permission expired). Remove it from Open Recent?
+            </p>
+            <div className="mt-4 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setMissingRecentTarget(null)}
+                className="rounded border border-[#2B2B2B] px-3 py-1 text-xs text-[#CCCCCC] hover:bg-[#2A2D34]"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  const targetPath = missingRecentTarget.path;
+                  setMissingRecentTarget(null);
+                  const pruned = await pruneMissingRecentItems((p) => Promise.resolve(p !== targetPath));
+                  setRecentItems(pruned);
+                }}
+                className="rounded bg-rose-600 px-3 py-1 text-xs font-medium text-white hover:bg-rose-500"
+              >
+                Remove from Recent
               </button>
             </div>
           </div>

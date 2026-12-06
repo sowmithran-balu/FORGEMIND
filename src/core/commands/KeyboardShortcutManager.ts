@@ -129,7 +129,7 @@ export class KeyboardShortcutManager {
     if (
       ctx.focusZone === 'terminal' &&
       ((combo.alt && ['arrowleft', 'arrowright'].includes(combo.key)) ||
-        (combo.ctrl && ['g', 'd', 'c'].includes(combo.key) && !combo.shift))
+        (combo.ctrl && ['g', 'd', 'c', 'r', 'a', 'e', 'w', 'k'].includes(combo.key) && !combo.shift))
     ) {
       return false;
     }

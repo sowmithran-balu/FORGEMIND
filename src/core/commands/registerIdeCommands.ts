@@ -3,6 +3,7 @@ import type { CommandRegistry } from './CommandRegistry';
 import { editorService } from '../services/EditorService';
 import { terminalService } from '../services/TerminalService';
 import { ORDERED_GO_ACTION_SPECS } from '../../renderer/commands/goActions';
+import { ORDERED_FILE_ACTION_SPECS, type FileActionId } from '../../renderer/commands/fileActions';
 import { ORDERED_RUN_ACTION_SPECS, type RunActionId } from '../../renderer/commands/runActions';
 import { ORDERED_TERMINAL_ACTION_SPECS, type TerminalActionId } from '../../renderer/commands/terminalActions';
 import { ORDERED_HELP_ACTION_SPECS, type HelpActionId } from '../../renderer/commands/helpActions';
@@ -58,6 +59,13 @@ export interface IdeCommandHandlers {
   runMenuAction: (actionId: RunActionId) => void | Promise<unknown>;
   terminalMenuAction: (actionId: TerminalActionId) => void | Promise<unknown>;
   helpMenuAction: (actionId: HelpActionId) => void | Promise<unknown>;
+  fileMenuAction?: (actionId: FileActionId, args?: Record<string, unknown>) => void | Promise<unknown>;
+  reopenClosedEditor?: () => void | Promise<void>;
+  openRecentQuickPick?: () => void | Promise<void>;
+  clearRecent?: () => void;
+  revealInExplorer?: () => void | Promise<void>;
+  openColorTheme?: () => void | Promise<void>;
+  openSettingsJson?: () => void | Promise<void>;
   reportStatus: (msg: string) => void;
 }
 
@@ -189,7 +197,7 @@ export function registerIdeCommands(
       title: 'Copy Active File Path',
       category: 'File',
       description: 'Copy active file path to clipboard',
-      when: (ctx) => ctx.hasActiveTab,
+      whenExpr: 'hasSavedActiveTab',
       execute: () => handlers.shareActiveFilePath(),
     },
     {
@@ -211,7 +219,7 @@ export function registerIdeCommands(
       title: 'Revert File',
       category: 'File',
       description: 'Reload active file from disk, discarding unsaved edits',
-      when: (ctx) => Boolean(ctx.activeTab && !ctx.activeTab.path.startsWith('untitled://')),
+      whenExpr: 'hasSavedDirtyActiveTab',
       execute: () => handlers.revertActiveFile(),
     },
     {
@@ -221,7 +229,7 @@ export function registerIdeCommands(
       description: 'Close the active editor tab',
       defaultShortcut: 'Ctrl+F4',
       macShortcut: 'Cmd+W',
-      when: (ctx) => ctx.hasActiveTab,
+      whenExpr: 'hasActiveTab',
       execute: () => handlers.closeActiveEditor(),
     },
     {
@@ -231,6 +239,7 @@ export function registerIdeCommands(
       description: 'Close the active workspace folder session tabs',
       defaultShortcut: 'Ctrl+K F',
       macShortcut: 'Cmd+K F',
+      whenExpr: 'hasWorkspace',
       execute: () => handlers.closeFolder(),
     },
     {
@@ -238,7 +247,6 @@ export function registerIdeCommands(
       title: 'Close Window',
       category: 'File',
       description: 'Close the current IDE window',
-      defaultShortcut: 'Alt+F4',
       macShortcut: 'Cmd+Shift+W',
       execute: () => handlers.closeWindow(),
     },
@@ -249,6 +257,40 @@ export function registerIdeCommands(
       description: 'Exit FORGEMIND application',
       execute: () => handlers.exitApp(),
     },
+    ...(ORDERED_FILE_ACTION_SPECS.filter((s) =>
+      [
+        'file.reopenClosedEditor',
+        'file.openRecentMore',
+        'file.clearRecent',
+        'file.copyPath',
+        'file.copyRelativePath',
+        'file.revealInExplorer',
+        'file.colorTheme',
+        'file.openSettingsJson',
+      ].includes(s.actionId)
+    ).map((spec) => ({
+      id: spec.actionId,
+      title: spec.label,
+      category: 'File' as const,
+      description: spec.description,
+      defaultShortcut: spec.shortcut,
+      macShortcut: spec.macShortcut,
+      whenExpr: spec.whenExpr,
+      execute: async () => {
+        if (handlers.fileMenuAction) {
+          await handlers.fileMenuAction(spec.actionId);
+          return;
+        }
+        if (spec.actionId === 'file.reopenClosedEditor') await handlers.reopenClosedEditor?.();
+        else if (spec.actionId === 'file.openRecentMore') await handlers.openRecentQuickPick?.();
+        else if (spec.actionId === 'file.clearRecent') handlers.clearRecent?.();
+        else if (spec.actionId === 'file.copyPath') await handlers.shareActiveFilePath();
+        else if (spec.actionId === 'file.copyRelativePath') await handlers.shareActiveFilePath();
+        else if (spec.actionId === 'file.revealInExplorer') await handlers.revealInExplorer?.();
+        else if (spec.actionId === 'file.colorTheme') await handlers.openColorTheme?.();
+        else if (spec.actionId === 'file.openSettingsJson') await handlers.openSettingsJson?.();
+      },
+    }))),
 
     // ======================== EDIT MENU ========================
     {

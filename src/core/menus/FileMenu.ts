@@ -1,11 +1,12 @@
 import type { TopMenuSpec, MenuItemNode } from '../commands/MenuManager';
-import type { RecentEntry } from '../services/RecentItemsService';
+import { shortenPathWithHome, type RecentEntry } from '../services/RecentItemsService';
 import type { IdeProfile } from '../services/ProfileService';
 
 export interface FileMenuDeps {
   autoSave: boolean;
   profiles: IdeProfile[];
   recentItems: RecentEntry[];
+  homeDir?: string;
   onOpenRecent: (item: RecentEntry) => void;
   onClearRecent: () => void;
   onOpenWithProfile: (profileId: string) => void;
@@ -23,18 +24,36 @@ export function buildFileMenu(deps: FileMenuDeps): TopMenuSpec {
     { type: 'command', id: 'file.newWindowWithProfile.manage', commandId: 'file.newWindowWithProfile' },
   ];
 
-  const recentMenuItems: MenuItemNode[] =
-    deps.recentItems.length > 0
+  const foldersAndWorkspaces = deps.recentItems
+    .filter((i) => i.kind === 'workspace' || i.kind === 'folder')
+    .slice(0, 10);
+  const recentFiles = deps.recentItems.filter((i) => i.kind === 'file').slice(0, 10);
+  const hasRecent = foldersAndWorkspaces.length > 0 || recentFiles.length > 0;
+
+  const recentMenuItems: MenuItemNode[] = [
+    { type: 'command', id: 'file.reopenClosedEditor', commandId: 'file.reopenClosedEditor' },
+    { type: 'separator', id: 'file.recent.sep0' },
+    ...(foldersAndWorkspaces.map((item, idx) => ({
+      type: 'action' as const,
+      id: `file.recent.dir.${idx}.${item.path}`,
+      label: shortenPathWithHome(item.path, deps.homeDir),
+      onSelect: () => deps.onOpenRecent(item),
+    })) as MenuItemNode[]),
+    ...(foldersAndWorkspaces.length > 0 && recentFiles.length > 0
+      ? [{ type: 'separator' as const, id: 'file.recent.midsep' }]
+      : []),
+    ...(recentFiles.map((item, idx) => ({
+      type: 'action' as const,
+      id: `file.recent.file.${idx}.${item.path}`,
+      label: shortenPathWithHome(item.path, deps.homeDir),
+      onSelect: () => deps.onOpenRecent(item),
+    })) as MenuItemNode[]),
+    ...(hasRecent
       ? [
-          ...deps.recentItems.map((item, idx) => ({
-            type: 'action' as const,
-            id: `file.recent.${idx}.${item.path}`,
-            label: `${item.label} (${item.kind})`,
-            onSelect: () => deps.onOpenRecent(item),
-          })),
-          { type: 'separator', id: 'file.recent.sep' },
+          { type: 'separator' as const, id: 'file.recent.sep1' },
+          { type: 'command' as const, id: 'file.openRecentMore', commandId: 'file.openRecentMore' },
           {
-            type: 'action',
+            type: 'action' as const,
             id: 'file.recent.clear',
             label: 'Clear Recently Opened',
             onSelect: deps.onClearRecent,
@@ -42,13 +61,16 @@ export function buildFileMenu(deps: FileMenuDeps): TopMenuSpec {
         ]
       : [
           {
-            type: 'action',
+            type: 'action' as const,
             id: 'file.recent.empty',
             label: 'No recent items yet',
             disabled: true,
             onSelect: () => {},
           },
-        ];
+        ]),
+  ];
+
+  const showProfileSubmenu = deps.profiles.length > 1;
 
   return {
     id: 'File',
@@ -57,7 +79,16 @@ export function buildFileMenu(deps: FileMenuDeps): TopMenuSpec {
       { type: 'command', id: 'file.newTextFile', commandId: 'file.newTextFile' },
       { type: 'command', id: 'file.newFileDialog', commandId: 'file.newFileDialog' },
       { type: 'command', id: 'file.newWindow', commandId: 'file.newWindow' },
-      { type: 'submenu', id: 'file.newWindowWithProfile', label: 'New Window with Profile', items: profileItems },
+      ...(showProfileSubmenu
+        ? [
+            {
+              type: 'submenu' as const,
+              id: 'file.newWindowWithProfile',
+              label: 'New Window with Profile',
+              items: profileItems,
+            },
+          ]
+        : []),
       { type: 'separator', id: 'file.sep1' },
       { type: 'command', id: 'file.openFile', commandId: 'file.openFile' },
       { type: 'command', id: 'file.openFolder', commandId: 'file.openFolder' },
@@ -77,8 +108,11 @@ export function buildFileMenu(deps: FileMenuDeps): TopMenuSpec {
         id: 'file.share',
         label: 'Share',
         items: [
+          { type: 'command', id: 'file.copyPath', commandId: 'file.copyPath' },
+          { type: 'command', id: 'file.copyRelativePath', commandId: 'file.copyRelativePath' },
+          { type: 'command', id: 'file.revealInExplorer', commandId: 'file.revealInExplorer' },
+          { type: 'separator', id: 'file.share.sep' },
           { type: 'command', id: 'file.shareWorkspacePath', commandId: 'file.shareWorkspacePath' },
-          { type: 'command', id: 'file.shareActiveFilePath', commandId: 'file.shareActiveFilePath' },
           { type: 'command', id: 'file.shareWorkspaceSummary', commandId: 'file.shareWorkspaceSummary' },
         ],
       },
@@ -96,13 +130,9 @@ export function buildFileMenu(deps: FileMenuDeps): TopMenuSpec {
         items: [
           { type: 'command', id: 'file.pref.settings', commandId: 'view.settings' },
           { type: 'command', id: 'file.pref.shortcuts', commandId: 'view.keyboardShortcuts' },
+          { type: 'command', id: 'file.pref.theme', commandId: 'file.colorTheme' },
+          { type: 'command', id: 'file.pref.settingsJson', commandId: 'file.openSettingsJson' },
           { type: 'command', id: 'file.pref.profiles', commandId: 'file.newWindowWithProfile' },
-          {
-            type: 'command',
-            id: 'file.pref.autoSave',
-            commandId: 'file.toggleAutoSave',
-            checked: () => deps.autoSave,
-          },
         ],
       },
       { type: 'separator', id: 'file.sep6' },

@@ -89,6 +89,7 @@ interface MonacoEditorPanelProps {
   onTriggerAssistantAction?: (prompt: string) => void;
   onToggleBreakpointAtLine?: (filePath: string, relativePath: string, line: number) => void;
   onEvaluateHoverVariable?: (expression: string) => Promise<string | null>;
+  onForceOpenTab?: (path: string, mode: 'binary' | 'large') => void;
   welcomeContext?: {
     recentEntries: RecentEntry[];
     showWelcomeOnStartup: boolean;
@@ -149,6 +150,7 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
   onTriggerAssistantAction,
   onToggleBreakpointAtLine,
   onEvaluateHoverVariable,
+  onForceOpenTab,
   welcomeContext,
 }) => {
   const themeDefinedRef = useRef(false);
@@ -748,6 +750,15 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
         <div className="flex h-full min-w-0 flex-1 items-center overflow-x-auto">
           {tabs.map((tab) => {
             const isActive = tab.path === activeTab.path;
+            const hasDuplicateName =
+              !tab.isDiff &&
+              !tab.path.startsWith('untitled://') &&
+              tabs.filter((other) => !other.isDiff && other.name === tab.name).length > 1;
+            const parentHint = hasDuplicateName
+              ? tab.path
+                  .split(/[\\/]/)
+                  .slice(-2, -1)[0] || ''
+              : '';
 
             return (
               <div
@@ -761,6 +772,7 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
                 <button
                   type="button"
                   onClick={() => onSelectTab(tab.path)}
+                  title={tab.path}
                   className="flex items-center gap-1.5"
                 >
                   {tab.isDiff ? (
@@ -769,6 +781,11 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
                     <FileTypeIcon name={tab.name} />
                   )}
                   <span className="max-w-[180px] truncate">{tab.name}</span>
+                  {parentHint && (
+                    <span className="max-w-[90px] truncate text-[10.5px] opacity-65">
+                      {parentHint}
+                    </span>
+                  )}
                   {tab.isDirty && <span className="h-1.5 w-1.5 rounded-full bg-[#3794FF]" />}
                 </button>
                 <button
@@ -1033,13 +1050,38 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
                 automaticLayout: true,
               }}
             />
+          ) : activeTab.isImage && activeTab.dataUrl ? (
+            <div className="flex h-full flex-col items-center justify-center overflow-auto bg-[#141518] p-6">
+              <img
+                src={activeTab.dataUrl}
+                alt={activeTab.name}
+                className="max-h-[75vh] max-w-full rounded border border-[#2B2B2B] object-contain shadow-lg"
+              />
+              <div className="mt-3 text-[11px] text-[#9CA3AF]">
+                {activeTab.relativePath}
+                {activeTab.size ? ` · ${(activeTab.size / 1024).toFixed(1)} KB` : ''}
+              </div>
+            </div>
           ) : activeTab.binary || activeTab.tooLarge ? (
             <div className="flex h-full flex-col items-center justify-center p-6 text-center text-[#868686]">
               <FileWarning className="mb-2 h-7 w-7 text-amber-400" />
               <div className="text-xs font-medium text-[#CCCCCC]">
-                {activeTab.binary ? 'Binary File Not Editable' : 'File Exceeds 2 MB Limit'}
+                {activeTab.binary
+                  ? 'This file appears to be binary or uses an unsupported text encoding.'
+                  : `File exceeds the 50 MB editor threshold (${((activeTab.size || 0) / (1024 * 1024)).toFixed(1)} MB).`}
               </div>
               <div className="mt-1 text-[11px]">{activeTab.relativePath}</div>
+              {onForceOpenTab && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    onForceOpenTab(activeTab.path, activeTab.tooLarge ? 'large' : 'binary')
+                  }
+                  className="mt-3 rounded border border-[#3C3C3C] bg-[#252526] px-3 py-1 text-xs text-[#E4E4E7] hover:bg-[#04395E]"
+                >
+                  Open Anyway
+                </button>
+              )}
             </div>
           ) : (activeTab.path.startsWith('welcome://') ||
               activeTab.path.startsWith('walkthrough://') ||

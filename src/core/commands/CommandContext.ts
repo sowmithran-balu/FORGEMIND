@@ -36,6 +36,11 @@ export interface CommandExecutionContext {
   breakpointCount?: number;
   terminalCount?: number;
   runningTaskCount?: number;
+  hasWorkspace?: boolean;
+  hasSavedActiveTab?: boolean;
+  hasSavedDirtyActiveTab?: boolean;
+  canReopenClosed?: boolean;
+  workspaceTrusted?: boolean;
 }
 
 function getWhenTokenValue(token: string, ctx: CommandExecutionContext): boolean {
@@ -45,6 +50,27 @@ function getWhenTokenValue(token: string, ctx: CommandExecutionContext): boolean
       return true;
     case 'false':
       return false;
+    case 'hasWorkspace':
+      return ctx.hasWorkspace ?? Boolean(ctx.workspacePath);
+    case 'hasSavedActiveTab':
+      return ctx.hasSavedActiveTab ?? Boolean(
+        ctx.activeTab &&
+          !ctx.activeTab.path.startsWith('untitled://') &&
+          !ctx.activeTab.path.startsWith('welcome://') &&
+          !ctx.activeTab.path.startsWith('walkthrough://') &&
+          !ctx.activeTab.path.startsWith('playground://')
+      );
+    case 'hasSavedDirtyActiveTab':
+      return ctx.hasSavedDirtyActiveTab ?? Boolean(
+        ctx.activeTab &&
+          ctx.activeTab.isDirty &&
+          !ctx.activeTab.path.startsWith('untitled://') &&
+          !ctx.activeTab.path.startsWith('welcome://')
+      );
+    case 'canReopenClosed':
+      return Boolean(ctx.canReopenClosed);
+    case 'workspaceTrusted':
+      return ctx.workspaceTrusted ?? true;
     case 'debugActive':
     case 'sessionActive':
     case 'inDebugMode':

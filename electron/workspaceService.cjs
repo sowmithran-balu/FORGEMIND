@@ -3,6 +3,19 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { execFile, spawn } = require('node:child_process');
 const { parseUnifiedDiffHunks, computeBufferDiffHunks } = require('./gitDiffUtils.cjs');
+const pv = require('./pathValidator.cjs');
+
+const IMAGE_EXTENSIONS = new Map([
+  ['.png', 'image/png'],
+  ['.jpg', 'image/jpeg'],
+  ['.jpeg', 'image/jpeg'],
+  ['.gif', 'image/gif'],
+  ['.webp', 'image/webp'],
+  ['.svg', 'image/svg+xml'],
+  ['.ico', 'image/x-icon'],
+  ['.bmp', 'image/bmp'],
+]);
+const LARGE_FILE_BYTES = 50 * 1024 * 1024;
 
 const IGNORED_DIRS = new Set([
   'node_modules',
@@ -22,14 +35,20 @@ const ALLOWED_COMMANDS = new Set(['git', 'npm', 'npx', 'node', 'python', 'python
 
 function resolveSafePath(workspaceRoot, targetPath) {
   const root = path.resolve(workspaceRoot);
-  const cleaned = String(targetPath || '.').replace(/\\/g, '/').replace(/^\/+/, '');
-  const resolved = path.isAbsolute(targetPath)
-    ? path.resolve(targetPath)
-    : path.resolve(root, cleaned);
-  const rel = path.relative(root, resolved);
-  if (rel.startsWith('..') || path.isAbsolute(rel)) {
+  const raw = String(targetPath || '.');
+  if (pv.hasRawTraversal(raw)) {
     throw new Error(`Security block: path "${targetPath}" escapes workspace boundary.`);
   }
+  const cleaned = raw.replace(/\\/g, '/').replace(/^\/+/, '');
+  const resolved = path.isAbsolute(raw)
+    ? path.resolve(raw)
+    : path.resolve(root, cleaned);
+  const roots = [root, ...pv.getGrantedRoots()];
+  const matchedRoot = roots.find((r) => pv.isWithinRoot(resolved, r));
+  if (!matchedRoot) {
+    throw new Error(`Security block: path "${targetPath}" escapes workspace boundary.`);
+  }
+  pv.resolveValidatedPath(resolved, roots);
   return resolved;
 }
 
@@ -103,49 +122,164 @@ async function buildFileTree(workspaceRoot, maxDepth = 5) {
   return walk(root, 0);
 }
 
-async function readWorkspaceFile(workspaceRoot, targetPath) {
-  const safe = resolveSafePath(workspaceRoot, targetPath);
+async function readDirSingleLevel(workspaceRoot, dirPath) {
+  const root = path.resolve(workspaceRoot);
+  const safeDir = resolveSafePath(root, dirPath || root);
+  const dirents = await fsp.readdir(safeDir, { withFileTypes: true });
+  dirents.sort((a, b) => {
+    if (a.isDirectory() !== b.isDirectory()) return a.isDirectory() ? -1 : 1;
+    return a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' });
+  });
+  return dirents.map((ent) => {
+    const full = path.join(safeDir, ent.name);
+    const rel = path.relative(root, full).replace(/\\/g, '/');
+    if (ent.isDirectory()) {
+      return {
+        name: ent.name,
+        path: full,
+        relativePath: rel,
+        type: 'directory',
+        ignored: IGNORED_DIRS.has(ent.name),
+        children: [],
+        loaded: false,
+      };
+    }
+    return {
+      name: ent.name,
+      path: full,
+      relativePath: rel,
+      type: 'file',
+      ext: path.extname(ent.name).toLowerCase(),
+    };
+  });
+}
+
+async function readWorkspaceFile(workspaceRoot, targetPath, opts = {}) {
+  const baseRoot = workspaceRoot || path.dirname(path.resolve(targetPath));
+  const safe = resolveSafePath(baseRoot, targetPath);
   const stat = await fsp.stat(safe);
-  const rel = path.relative(path.resolve(workspaceRoot), safe).replace(/\\/g, '/');
-  if (stat.size > 2 * 1024 * 1024) {
-    return { path: safe, relativePath: rel, content: '', tooLarge: true, binary: false, size: stat.size };
+  const rel = path.relative(path.resolve(baseRoot), safe).replace(/\\/g, '/');
+  const ext = path.extname(safe).toLowerCase();
+  const imgMime = IMAGE_EXTENSIONS.get(ext);
+
+  if (stat.size > LARGE_FILE_BYTES && !opts.forceReadLarge) {
+    return {
+      path: safe,
+      relativePath: rel,
+      content: '',
+      tooLarge: true,
+      binary: false,
+      isImage: Boolean(imgMime),
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+      encoding: 'utf8',
+      eol: 'LF',
+    };
   }
+
   const buf = await fsp.readFile(safe);
-  const binary = buf.subarray(0, 512).includes(0);
+  if (imgMime && ext !== '.svg') {
+    return {
+      path: safe,
+      relativePath: rel,
+      content: '',
+      dataUrl: `data:${imgMime};base64,${buf.toString('base64')}`,
+      isImage: true,
+      tooLarge: false,
+      binary: true,
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+      encoding: 'utf8',
+      eol: 'LF',
+    };
+  }
+
+  const binary = buf.subarray(0, 8192).includes(0);
+  if (binary && !opts.forceReadBinary) {
+    return {
+      path: safe,
+      relativePath: rel,
+      content: '',
+      tooLarge: false,
+      binary: true,
+      isImage: Boolean(imgMime),
+      size: stat.size,
+      mtimeMs: stat.mtimeMs,
+      encoding: 'utf8',
+      eol: 'LF',
+    };
+  }
+
+  const decoded = pv.detectEncodingAndEol(buf);
   return {
     path: safe,
     relativePath: rel,
-    content: binary ? '' : buf.toString('utf8'),
+    content: decoded.text,
+    dataUrl: imgMime === 'image/svg+xml' ? `data:image/svg+xml;base64,${buf.toString('base64')}` : undefined,
+    isImage: Boolean(imgMime),
     tooLarge: false,
-    binary,
+    binary: false,
     size: stat.size,
+    mtimeMs: stat.mtimeMs,
+    encoding: decoded.encoding,
+    eol: decoded.eol,
   };
 }
 
-async function writeWorkspaceFile(workspaceRoot, targetPath, content) {
-  const safe = resolveSafePath(workspaceRoot, targetPath);
-  const rel = path.relative(path.resolve(workspaceRoot), safe).replace(/\\/g, '/');
-  await fsp.mkdir(path.dirname(safe), { recursive: true });
-  await fsp.writeFile(safe, String(content ?? ''), 'utf8');
-  return { ok: true, path: safe, relativePath: rel };
+async function writeWorkspaceFile(workspaceRoot, targetPath, content, opts = {}) {
+  const baseRoot = workspaceRoot || path.dirname(path.resolve(targetPath));
+  const safe = resolveSafePath(baseRoot, targetPath);
+  const rel = path.relative(path.resolve(baseRoot), safe).replace(/\\/g, '/');
+  const saved = await pv.atomicWriteFile(safe, content, opts);
+  return {
+    ok: true,
+    path: safe,
+    relativePath: rel,
+    mtimeMs: saved.mtimeMs,
+    encoding: saved.encoding,
+    eol: saved.eol,
+    size: saved.size,
+  };
 }
 
-async function createWorkspaceEntry(workspaceRoot, parentPath, name, kind = 'file') {
+async function createWorkspaceEntry(workspaceRoot, parentPath, name, kind = 'file', opts = {}) {
   const parentSafe = resolveSafePath(workspaceRoot, parentPath || '.');
-  const full = resolveSafePath(workspaceRoot, path.join(parentSafe, name));
+  const rawSegments = String(name || '').trim().split(/[\\/]+/).filter(Boolean);
+  if (rawSegments.length === 0) {
+    throw new Error('A file or folder name must be provided.');
+  }
+  for (const seg of rawSegments) {
+    const check = pv.validateEntryName(seg);
+    if (!check.valid) throw new Error(check.error);
+  }
+  const full = resolveSafePath(workspaceRoot, path.join(parentSafe, ...rawSegments));
   const rel = path.relative(path.resolve(workspaceRoot), full).replace(/\\/g, '/');
   if (kind === 'directory') {
+    if (opts.failIfExists && fs.existsSync(full)) {
+      throw pv.createFsError('EEXIST', `Folder "${rel}" already exists.`);
+    }
     await fsp.mkdir(full, { recursive: true });
   } else {
-    await fsp.mkdir(path.dirname(full), { recursive: true });
-    if (!fs.existsSync(full)) await fsp.writeFile(full, '', 'utf8');
+    if (fs.existsSync(full)) {
+      if (opts.failIfExists) {
+        throw pv.createFsError('EEXIST', `File "${rel}" already exists.`);
+      }
+    } else {
+      await fsp.mkdir(path.dirname(full), { recursive: true });
+      await fsp.writeFile(full, '', 'utf8');
+    }
   }
   return { ok: true, path: full, relativePath: rel, type: kind };
 }
 
 async function renameWorkspaceEntry(workspaceRoot, oldPath, newName) {
+  const check = pv.validateEntryName(newName);
+  if (!check.valid) throw new Error(check.error);
   const src = resolveSafePath(workspaceRoot, oldPath);
   const dst = resolveSafePath(workspaceRoot, path.join(path.dirname(src), newName));
+  if (src !== dst && fs.existsSync(dst)) {
+    throw pv.createFsError('EEXIST', `"${newName}" already exists in this folder.`);
+  }
   await fsp.rename(src, dst);
   const rel = path.relative(path.resolve(workspaceRoot), dst).replace(/\\/g, '/');
   return { ok: true, oldPath: src, newPath: dst, relativePath: rel };
@@ -155,6 +289,43 @@ async function deleteWorkspaceEntry(workspaceRoot, targetPath) {
   const safe = resolveSafePath(workspaceRoot, targetPath);
   await fsp.rm(safe, { recursive: true, force: true });
   return { ok: true, path: safe };
+}
+
+async function trashWorkspaceEntry(workspaceRoot, targetPath, trashFn) {
+  const safe = resolveSafePath(workspaceRoot, targetPath);
+  if (typeof trashFn !== 'function') {
+    throw new Error('OS trash handler is unavailable.');
+  }
+  await trashFn(safe);
+  return { ok: true, path: safe, trashed: true };
+}
+
+async function moveOrCopyWorkspaceEntry(workspaceRoot, sourcePath, destDirPath, mode = 'move') {
+  const src = resolveSafePath(workspaceRoot, sourcePath);
+  const destDir = resolveSafePath(workspaceRoot, destDirPath);
+  const baseName = path.basename(src);
+  let target = resolveSafePath(workspaceRoot, path.join(destDir, baseName));
+
+  if (mode === 'copy' && fs.existsSync(target)) {
+    const ext = path.extname(baseName);
+    const stem = ext ? baseName.slice(0, -ext.length) : baseName;
+    let i = 1;
+    while (fs.existsSync(target)) {
+      const candidate = i === 1 ? `${stem} copy${ext}` : `${stem} copy ${i}${ext}`;
+      target = resolveSafePath(workspaceRoot, path.join(destDir, candidate));
+      i += 1;
+    }
+  } else if (mode === 'move' && fs.existsSync(target)) {
+    throw pv.createFsError('EEXIST', `"${baseName}" already exists in destination folder.`);
+  }
+
+  if (mode === 'copy') {
+    await fsp.cp(src, target, { recursive: true });
+  } else {
+    await fsp.rename(src, target);
+  }
+  const rel = path.relative(path.resolve(workspaceRoot), target).replace(/\\/g, '/');
+  return { ok: true, oldPath: src, newPath: target, relativePath: rel };
 }
 
 async function searchWorkspaceFiles(workspaceRoot, query) {
@@ -920,6 +1091,7 @@ async function runCheck(workspaceRoot, command, args = []) {
 
 module.exports = {
   resolveSafePath,
+  readDirSingleLevel,
   createProjectOnDisk,
   buildFileTree,
   readWorkspaceFile,
@@ -927,6 +1099,8 @@ module.exports = {
   createWorkspaceEntry,
   renameWorkspaceEntry,
   deleteWorkspaceEntry,
+  trashWorkspaceEntry,
+  moveOrCopyWorkspaceEntry,
   searchWorkspaceFiles,
   streamWorkspaceSearch,
   replaceInWorkspaceFiles,

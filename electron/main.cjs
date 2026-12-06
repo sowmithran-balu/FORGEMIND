@@ -3,11 +3,14 @@ const fsp = require('node:fs/promises');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { app, BrowserWindow, Menu, dialog, ipcMain, shell } = require('electron');
+const chokidar = require('chokidar');
 
 const ws = require('./workspaceService.cjs');
+const pv = require('./pathValidator.cjs');
 const lsp = require('./lspManager.cjs');
 const gemini = require('./geminiService.cjs');
 const ext = require('./extensionsService.cjs');
+const { buildFileMenuTemplate, updateFileMenuState } = require('./fileMenuTemplate.cjs');
 const { buildSelectionMenuTemplate } = require('./selectionMenuTemplate.cjs');
 const { buildGoMenuTemplate } = require('./goMenuTemplate.cjs');
 const { buildRunMenuTemplate, updateRunMenuState } = require('./runMenuTemplate.cjs');
@@ -21,11 +24,25 @@ const debugService = require('./debugService.cjs');
 const isProd = process.argv.includes('--prod');
 const isSmokeTest = process.argv.includes('--smoke-test');
 const repoRoot = path.resolve(__dirname, '..');
+pv.addGrantedRoot(repoRoot);
 
 let mainWindow = null;
 let processExplorerWindow = null;
 let engineProc = null;
 const activeSearches = new Map();
+const forcedCloseWindows = new Set();
+const winDirtyState = new Map();
+const pendingOsOpenPaths = [];
+let fileState = {
+  hasWorkspace: true,
+  activeFileKind: 'none',
+  dirtyCount: 0,
+  activeDirty: false,
+  autoSave: false,
+  canReopenClosed: false,
+  profiles: [],
+  recent: { files: [], folders: [], workspaces: [] },
+};
 let editorState = {
   hasActiveEditor: false,
   focusZone: 'workbench',
@@ -76,6 +93,12 @@ const debugManager = new debugService.DebugSessionManager((channel, payload) => 
   }
   broadcastToAllWindows(channel, payload);
 });
+
+function dispatchFileAction(payload) {
+  const win = BrowserWindow.getFocusedWindow() || mainWindow;
+  if (!win || win.isDestroyed()) return;
+  win.webContents.send('menu:file', payload);
+}
 
 function dispatchRunAction(actionId) {
   const win = mainWindow || BrowserWindow.getFocusedWindow();
@@ -163,21 +186,7 @@ function buildAppMenu() {
           },
         ]
       : []),
-    {
-      label: 'File',
-      submenu: [
-        { label: 'New Text File', accelerator: 'CmdOrCtrl+N', registerAccelerator: false, click: () => sendToRenderer('menu:edit', 'file.newTextFile') },
-        { label: 'New File...', accelerator: 'CmdOrCtrl+Alt+N', registerAccelerator: false, click: () => sendToRenderer('menu:edit', 'file.newFileDialog') },
-        { type: 'separator' },
-        { label: 'Open File...', accelerator: 'CmdOrCtrl+O', registerAccelerator: false, click: () => sendToRenderer('menu:edit', 'file.openFile') },
-        { label: 'Open Folder...', accelerator: 'CmdOrCtrl+K CmdOrCtrl+O', registerAccelerator: false, click: () => sendToRenderer('menu:edit', 'file.openFolder') },
-        { type: 'separator' },
-        { label: 'Save', accelerator: 'CmdOrCtrl+S', registerAccelerator: false, click: () => sendToRenderer('menu:edit', 'file.save') },
-        { label: 'Save As...', accelerator: 'CmdOrCtrl+Shift+S', registerAccelerator: false, click: () => sendToRenderer('menu:edit', 'file.saveAs') },
-        { type: 'separator' },
-        { role: isMac ? 'close' : 'quit' },
-      ],
-    },
+    buildFileMenuTemplate(fileState, dispatchFileAction),
     {
       label: 'Edit',
       submenu: [
@@ -291,6 +300,7 @@ function updateApplicationMenuState() {
     const item = appMenu.getMenuItemById(id);
     if (item) item.enabled = hasEditor && Boolean(goState.hasGitChanges);
   }
+  updateFileMenuState(appMenu, fileState);
   updateRunMenuState(appMenu, editorState, runState);
   updateTerminalMenuState(appMenu, editorState, terminalState);
 }
@@ -339,10 +349,26 @@ function createWindow(options = {}) {
 
   win.on('maximize', () => sendToRenderer('window:maximizedChange', true));
   win.on('unmaximize', () => sendToRenderer('window:maximizedChange', false));
+  win.on('close', (e) => {
+    if (isSmokeTest || isProcExplorer || isDetachedTerm) return;
+    if (forcedCloseWindows.has(win.id)) return;
+    if (winDirtyState.get(win.id)) {
+      e.preventDefault();
+      if (!win.isDestroyed()) {
+        win.webContents.send('window:requestClose');
+      }
+    }
+  });
   win.on('closed', () => {
+    forcedCloseWindows.delete(win.id);
+    winDirtyState.delete(win.id);
     if (processExplorerWindow === win) processExplorerWindow = null;
     if (mainWindow === win) mainWindow = BrowserWindow.getAllWindows().find((w) => w !== processExplorerWindow) || null;
   });
+
+  if (options.workspaceRoot) {
+    pv.addGrantedRoot(options.workspaceRoot);
+  }
 
   const query = {};
   if (options.profile) query.profile = String(options.profile);
@@ -382,8 +408,26 @@ function registerIpc() {
     return win.isMaximized();
   });
   ipcMain.handle('window:close', (e) => BrowserWindow.fromWebContents(e.sender)?.close());
+  ipcMain.handle('window:confirmClose', (e) => {
+    const win = BrowserWindow.fromWebContents(e.sender) || mainWindow;
+    if (!win || win.isDestroyed()) return false;
+    forcedCloseWindows.add(win.id);
+    win.close();
+    return true;
+  });
+  ipcMain.handle('window:setTitle', (e, title) => {
+    const win = BrowserWindow.fromWebContents(e.sender) || mainWindow;
+    if (win && !win.isDestroyed()) {
+      win.setTitle(String(title || 'FORGEMIND'));
+    }
+    return true;
+  });
   ipcMain.handle('window:isMaximized', (e) => Boolean((BrowserWindow.fromWebContents(e.sender) || mainWindow)?.isMaximized()));
   ipcMain.handle('window:newWindow', (_e, opts) => {
+    if (opts?.workspaceRoot) pv.addGrantedRoot(opts.workspaceRoot);
+    if (Array.isArray(opts?.extraRoots)) {
+      for (const r of opts.extraRoots) pv.addGrantedRoot(r);
+    }
     const win = createWindow(opts || {});
     return { created: true, id: win.id };
   });
@@ -399,9 +443,20 @@ function registerIpc() {
     return e.sender.getZoomLevel();
   });
   ipcMain.handle('app:exit', () => {
+    const anyDirty = Array.from(winDirtyState.values()).some(Boolean);
+    if (anyDirty) {
+      for (const win of BrowserWindow.getAllWindows()) {
+        if (!win.isDestroyed() && winDirtyState.get(win.id)) {
+          win.webContents.send('window:requestClose');
+          win.focus();
+          return { exiting: false, prompted: true };
+        }
+      }
+    }
     app.quit();
     return { exiting: true };
   });
+  ipcMain.handle('app:consumeOpenPaths', () => pendingOsOpenPaths.splice(0, pendingOsOpenPaths.length));
   ipcMain.handle('shell:openExternal', async (_e, url) => {
     const clean = String(url || '').trim();
     if (!clean.startsWith('https://') && !clean.startsWith('http://')) {
@@ -411,53 +466,169 @@ function registerIpc() {
     return { opened: true };
   });
 
-  ipcMain.handle('workspace:getInitial', () => ({ rootPath: repoRoot, name: path.basename(repoRoot) }));
-  ipcMain.handle('workspace:pickFolder', async (e) => {
+  ipcMain.handle('dialog:openFile', async (e, opts = {}) => {
     const win = BrowserWindow.fromWebContents(e.sender) || mainWindow;
-    const res = await dialog.showOpenDialog(win, { properties: ['openDirectory'] });
-    if (res.canceled || !res.filePaths[0]) return null;
-    const picked = res.filePaths[0];
-    return { rootPath: picked, name: path.basename(picked) };
+    const res = await dialog.showOpenDialog(win, {
+      properties: ['openFile', ...(opts.multiSelections !== false ? ['multiSelections'] : [])],
+      defaultPath: opts.defaultPath || undefined,
+      filters: Array.isArray(opts.filters) ? opts.filters : undefined,
+    });
+    if (res.canceled || !res.filePaths?.length) return { canceled: true, filePaths: [] };
+    for (const p of res.filePaths) {
+      pv.addGrantedRoot(path.dirname(p));
+    }
+    return { canceled: false, filePaths: res.filePaths };
   });
-  ipcMain.handle('workspace:pickFile', async (e) => {
+
+  ipcMain.handle('dialog:openFolder', async (e, opts = {}) => {
     const win = BrowserWindow.fromWebContents(e.sender) || mainWindow;
-    const res = await dialog.showOpenDialog(win, { properties: ['openFile'] });
-    if (res.canceled || !res.filePaths[0]) return null;
-    const target = res.filePaths[0];
-    const stat = await fsp.stat(target);
-    const buf = await fsp.readFile(target);
-    const binary = buf.subarray(0, 512).includes(0);
+    const res = await dialog.showOpenDialog(win, {
+      properties: ['openDirectory', 'createDirectory'],
+      defaultPath: opts.defaultPath || undefined,
+    });
+    if (res.canceled || !res.filePaths?.[0]) return { canceled: true, folderPath: null };
+    const picked = pv.addGrantedRoot(res.filePaths[0]);
+    return { canceled: false, folderPath: picked, name: path.basename(picked) };
+  });
+
+  ipcMain.handle('dialog:saveAs', async (e, opts = {}) => {
+    const win = BrowserWindow.fromWebContents(e.sender) || mainWindow;
+    const res = await dialog.showSaveDialog(win, {
+      defaultPath: opts.defaultPath || undefined,
+      filters: Array.isArray(opts.filters) ? opts.filters : undefined,
+    });
+    if (res.canceled || !res.filePath) return { canceled: true, filePath: null };
+    pv.addGrantedRoot(path.dirname(res.filePath));
+    return { canceled: false, filePath: res.filePath };
+  });
+
+  ipcMain.handle('fs:readFile', (_e, rootPath, targetPath, opts) =>
+    ws.readWorkspaceFile(rootPath || path.dirname(path.resolve(targetPath)), targetPath, opts || {})
+  );
+  ipcMain.handle('fs:writeFile', (_e, rootPath, targetPath, content, opts) =>
+    ws.writeWorkspaceFile(rootPath || path.dirname(path.resolve(targetPath)), targetPath, content, opts || {})
+  );
+  ipcMain.handle('fs:stat', async (_e, targetPath) => {
+    const safe = pv.resolveValidatedPath(targetPath);
+    const st = await fsp.stat(safe);
     return {
-      path: target,
-      relativePath: path.basename(target),
-      name: path.basename(target),
-      content: binary || stat.size > 2 * 1024 * 1024 ? '' : buf.toString('utf8'),
-      binary,
-      tooLarge: stat.size > 2 * 1024 * 1024,
+      path: safe,
+      isDirectory: st.isDirectory(),
+      isFile: st.isFile(),
+      size: st.size,
+      mtimeMs: st.mtimeMs,
     };
   });
-  ipcMain.handle('workspace:saveFileDialog', async (e, defaultPath, content) => {
+  ipcMain.handle('fs:readDir', (_e, rootPath, dirPath) =>
+    ws.readDirSingleLevel(rootPath || dirPath, dirPath || rootPath)
+  );
+  ipcMain.handle('fs:mkdir', (_e, rootPath, parentPath, name) =>
+    ws.createWorkspaceEntry(rootPath || parentPath, parentPath, name, 'directory', { failIfExists: true })
+  );
+  ipcMain.handle('fs:rename', (_e, rootPath, oldPath, newName) =>
+    ws.renameWorkspaceEntry(rootPath || path.dirname(path.resolve(oldPath)), oldPath, newName)
+  );
+  ipcMain.handle('fs:trash', (_e, rootPath, targetPath) =>
+    ws.trashWorkspaceEntry(rootPath || path.dirname(path.resolve(targetPath)), targetPath, (p) => shell.trashItem(p))
+  );
+  ipcMain.handle('fs:moveOrCopy', (_e, rootPath, sourcePath, destDirPath, mode) =>
+    ws.moveOrCopyWorkspaceEntry(rootPath || destDirPath, sourcePath, destDirPath, mode)
+  );
+  ipcMain.handle('fs:copyExternal', async (_e, sourcePaths, destDirPath, roots) => {
+    const destSafe = pv.resolveValidatedPath(destDirPath, roots);
+    const copied = [];
+    for (const srcRaw of Array.isArray(sourcePaths) ? sourcePaths : []) {
+      const srcAbs = path.resolve(String(srcRaw || ''));
+      if (!fs.existsSync(srcAbs)) continue;
+      const base = path.basename(srcAbs);
+      const check = pv.validateEntryName(base);
+      if (!check.valid) continue;
+      const destTarget = pv.resolveValidatedPath(path.join(destSafe, base));
+      await fsp.cp(srcAbs, destTarget, { recursive: true });
+      copied.push(destTarget);
+    }
+    return { ok: true, copied };
+  });
+  ipcMain.handle('fs:revealInExplorer', (_e, targetPath) => {
+    const safe = pv.resolveValidatedPath(targetPath);
+    shell.showItemInFolder(safe);
+    return { ok: true };
+  });
+  ipcMain.handle('fs:pathExists', (_e, targetPath) => {
+    try {
+      const clean = String(targetPath || '').trim();
+      if (!clean || !path.isAbsolute(clean) || pv.hasRawTraversal(clean)) return false;
+      return fs.existsSync(clean);
+    } catch {
+      return false;
+    }
+  });
+
+  ipcMain.handle('workspace:getInitial', () => ({ rootPath: repoRoot, name: path.basename(repoRoot) }));
+  ipcMain.handle('workspace:grantRoot', (_e, rootPath) => {
+    if (!rootPath || !path.isAbsolute(String(rootPath))) return false;
+    pv.addGrantedRoot(rootPath);
+    return true;
+  });
+  ipcMain.handle('workspace:pickFolder', async (e, defaultPath) => {
     const win = BrowserWindow.fromWebContents(e.sender) || mainWindow;
-    const res = await dialog.showSaveDialog(win, { defaultPath: defaultPath || undefined });
+    const res = await dialog.showOpenDialog(win, {
+      properties: ['openDirectory', 'createDirectory'],
+      defaultPath: defaultPath || undefined,
+    });
+    if (res.canceled || !res.filePaths[0]) return null;
+    const picked = pv.addGrantedRoot(res.filePaths[0]);
+    return { rootPath: picked, name: path.basename(picked) };
+  });
+  ipcMain.handle('workspace:pickFile', async (e, defaultPath) => {
+    const win = BrowserWindow.fromWebContents(e.sender) || mainWindow;
+    const res = await dialog.showOpenDialog(win, {
+      properties: ['openFile'],
+      defaultPath: defaultPath || undefined,
+    });
+    if (res.canceled || !res.filePaths[0]) return null;
+    const target = res.filePaths[0];
+    pv.addGrantedRoot(path.dirname(target));
+    return ws.readWorkspaceFile(path.dirname(target), target);
+  });
+  ipcMain.handle('workspace:saveFileDialog', async (e, defaultPath, content, opts = {}) => {
+    const win = BrowserWindow.fromWebContents(e.sender) || mainWindow;
+    const res = await dialog.showSaveDialog(win, {
+      defaultPath: defaultPath || undefined,
+      filters: Array.isArray(opts?.filters) ? opts.filters : undefined,
+    });
     if (res.canceled || !res.filePath) return { canceled: true };
-    await fsp.mkdir(path.dirname(res.filePath), { recursive: true });
-    await fsp.writeFile(res.filePath, String(content ?? ''), 'utf8');
+    pv.addGrantedRoot(path.dirname(res.filePath));
+    const saved = await pv.atomicWriteFile(res.filePath, String(content ?? ''), opts);
     return {
       canceled: false,
       path: res.filePath,
       relativePath: path.basename(res.filePath),
       name: path.basename(res.filePath),
+      mtimeMs: saved.mtimeMs,
+      encoding: saved.encoding,
+      eol: saved.eol,
     };
   });
   ipcMain.handle('workspace:createProject', (_e, name, template) =>
     ws.createProjectOnDisk(path.join(repoRoot, 'projects'), name, template)
   );
   ipcMain.handle('workspace:getTree', (_e, rootPath) => ws.buildFileTree(rootPath));
-  ipcMain.handle('workspace:readFile', (_e, rootPath, targetPath) => ws.readWorkspaceFile(rootPath, targetPath));
-  ipcMain.handle('workspace:writeFile', (_e, rootPath, targetPath, content) => ws.writeWorkspaceFile(rootPath, targetPath, content));
-  ipcMain.handle('workspace:createEntry', (_e, rootPath, parentPath, name, kind) => ws.createWorkspaceEntry(rootPath, parentPath, name, kind));
-  ipcMain.handle('workspace:renameEntry', (_e, rootPath, oldPath, newName) => ws.renameWorkspaceEntry(rootPath, oldPath, newName));
-  ipcMain.handle('workspace:deleteEntry', (_e, rootPath, targetPath) => ws.deleteWorkspaceEntry(rootPath, targetPath));
+  ipcMain.handle('workspace:readFile', (_e, rootPath, targetPath, opts) =>
+    ws.readWorkspaceFile(rootPath, targetPath, opts)
+  );
+  ipcMain.handle('workspace:writeFile', (_e, rootPath, targetPath, content, opts) =>
+    ws.writeWorkspaceFile(rootPath, targetPath, content, opts)
+  );
+  ipcMain.handle('workspace:createEntry', (_e, rootPath, parentPath, name, kind, opts) =>
+    ws.createWorkspaceEntry(rootPath, parentPath, name, kind, opts)
+  );
+  ipcMain.handle('workspace:renameEntry', (_e, rootPath, oldPath, newName) =>
+    ws.renameWorkspaceEntry(rootPath, oldPath, newName)
+  );
+  ipcMain.handle('workspace:deleteEntry', (_e, rootPath, targetPath) =>
+    ws.trashWorkspaceEntry(rootPath, targetPath, (p) => shell.trashItem(p))
+  );
   ipcMain.handle('workspace:searchFiles', (_e, rootPath, query) => ws.searchWorkspaceFiles(rootPath, query));
   ipcMain.handle('workspace:listFiles', (_e, rootPath) => ws.listWorkspaceFiles(rootPath || repoRoot));
   ipcMain.handle('workspace:searchSymbols', (_e, rootPath, query) => ws.searchWorkspaceSymbols(rootPath || repoRoot, query));
@@ -465,23 +636,85 @@ function registerIpc() {
   ipcMain.handle('workspace:getGitHunks', (_e, rootPath, filePath, currentContent) =>
     ws.getGitFileHunks(rootPath || repoRoot, filePath, currentContent)
   );
-  ipcMain.handle('workspace:watch', (_e, rootPath) => {
-    const cleanRoot = path.resolve(rootPath || repoRoot);
+  ipcMain.handle('workspace:watch', async (_e, rootPathsInput) => {
+    const roots = (Array.isArray(rootPathsInput) ? rootPathsInput : [rootPathsInput || repoRoot])
+      .filter(Boolean)
+      .map((r) => path.resolve(String(r)));
+    for (const r of roots) pv.addGrantedRoot(r);
+
     if (workspaceWatcher) {
-      try { workspaceWatcher.close(); } catch { /* ignore */ }
+      try { await workspaceWatcher.close(); } catch { /* ignore */ }
       workspaceWatcher = null;
     }
+
     try {
-      workspaceWatcher = fs.watch(cleanRoot, { recursive: true }, (_eventType, filename) => {
-        if (!filename || /node_modules|\.git|dist|build/.test(filename)) return;
-        const full = path.join(cleanRoot, filename);
-        void ws.updateIndexedSymbolFile(cleanRoot, full);
-        sendToRenderer('workspace:fileChanged', { path: full, relativePath: String(filename).replace(/\\/g, '/') });
+      let pendingBatch = [];
+      let flushTimer = null;
+      const flushEvents = () => {
+        flushTimer = null;
+        if (pendingBatch.length === 0) return;
+        const batch = pendingBatch.splice(0, pendingBatch.length);
+        broadcastToAllWindows('fs:changed', batch);
+        for (const item of batch) {
+          void ws.updateIndexedSymbolFile(item.root, item.path);
+          sendToRenderer('workspace:fileChanged', { path: item.path, relativePath: item.relativePath });
+        }
+      };
+
+      workspaceWatcher = chokidar.watch(roots, {
+        ignoreInitial: true,
+        ignored: /(^|[\\/])(node_modules|\.git|dist|build|\.venv|__pycache__)([\\/]|$)/,
+        awaitWriteFinish: { stabilityThreshold: 180, pollInterval: 50 },
       });
-      return { watching: true };
+
+      const onFsEvent = (event, changedPath) => {
+        const cleanFull = path.resolve(changedPath);
+        const ownerRoot = roots.find((r) => pv.isWithinRoot(cleanFull, r)) || roots[0];
+        const rel = path.relative(ownerRoot, cleanFull).replace(/\\/g, '/');
+        pendingBatch.push({ event, root: ownerRoot, path: cleanFull, relativePath: rel });
+        if (!flushTimer) {
+          flushTimer = setTimeout(flushEvents, 180);
+        }
+      };
+
+      workspaceWatcher.on('add', (p) => onFsEvent('add', p));
+      workspaceWatcher.on('change', (p) => onFsEvent('change', p));
+      workspaceWatcher.on('unlink', (p) => onFsEvent('unlink', p));
+      workspaceWatcher.on('addDir', (p) => onFsEvent('addDir', p));
+      workspaceWatcher.on('unlinkDir', (p) => onFsEvent('unlinkDir', p));
+
+      return { watching: true, roots };
     } catch {
-      return { watching: false };
+      return { watching: false, roots: [] };
     }
+  });
+  ipcMain.handle('workspace:unwatch', async () => {
+    if (workspaceWatcher) {
+      try { await workspaceWatcher.close(); } catch { /* ignore */ }
+      workspaceWatcher = null;
+    }
+    return { watching: false };
+  });
+  ipcMain.on('file:state', (e, nextFileState) => {
+    const senderWin = BrowserWindow.fromWebContents(e.sender);
+    if (senderWin) {
+      winDirtyState.set(senderWin.id, Number(nextFileState?.dirtyCount || 0) > 0);
+    }
+    const recentChanged =
+      JSON.stringify(nextFileState?.recent || {}) !== JSON.stringify(fileState.recent || {}) ||
+      JSON.stringify(nextFileState?.profiles || []) !== JSON.stringify(fileState.profiles || []);
+    fileState = {
+      hasWorkspace: Boolean(nextFileState?.hasWorkspace),
+      activeFileKind: nextFileState?.activeFileKind || 'none',
+      dirtyCount: Number(nextFileState?.dirtyCount) || 0,
+      activeDirty: Boolean(nextFileState?.activeDirty),
+      autoSave: Boolean(nextFileState?.autoSave),
+      canReopenClosed: Boolean(nextFileState?.canReopenClosed),
+      profiles: Array.isArray(nextFileState?.profiles) ? nextFileState.profiles : [],
+      recent: nextFileState?.recent || { files: [], folders: [], workspaces: [] },
+    };
+    if (recentChanged) buildAppMenu();
+    else updateApplicationMenuState();
   });
   ipcMain.on('go:state', (_e, nextGoState) => {
     const tabsChanged =
@@ -773,11 +1006,63 @@ function registerIpc() {
   ipcMain.handle('agent:resolveApproval', (_e, approvalId, approved) => gemini.resolveApproval(approvalId, approved));
 }
 
-app.whenReady().then(() => {
-  buildAppMenu();
-  registerIpc();
-  createWindow();
-});
+function collectPathArgs(argv) {
+  const out = [];
+  for (const arg of argv.slice(1)) {
+    if (!arg || arg.startsWith('-')) continue;
+    const normalized = arg.replace(/\\/g, '/');
+    if (normalized === '.' || normalized.endsWith('electron/main.cjs') || normalized.endsWith('electron/launch.cjs')) {
+      continue;
+    }
+    const candidate = path.resolve(arg);
+    if (fs.existsSync(candidate)) {
+      const stat = fs.statSync(candidate);
+      pv.addGrantedRoot(stat.isDirectory() ? candidate : path.dirname(candidate));
+      out.push({ path: candidate, isDirectory: stat.isDirectory() });
+    }
+  }
+  return out;
+}
+
+const gotSingleInstanceLock = isSmokeTest ? true : app.requestSingleInstanceLock();
+if (!gotSingleInstanceLock) {
+  app.quit();
+} else {
+  app.on('second-instance', (_event, commandLine) => {
+    const items = collectPathArgs(commandLine);
+    if (mainWindow && !mainWindow.isDestroyed()) {
+      if (mainWindow.isMinimized()) mainWindow.restore();
+      mainWindow.focus();
+      for (const item of items) {
+        mainWindow.webContents.send('os:openPath', item);
+      }
+    } else {
+      pendingOsOpenPaths.push(...items);
+    }
+  });
+
+  app.on('open-file', (event, filePath) => {
+    event.preventDefault();
+    const resolved = path.resolve(filePath);
+    if (fs.existsSync(resolved)) {
+      const stat = fs.statSync(resolved);
+      pv.addGrantedRoot(stat.isDirectory() ? resolved : path.dirname(resolved));
+      const payload = { path: resolved, isDirectory: stat.isDirectory() };
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        mainWindow.webContents.send('os:openPath', payload);
+      } else {
+        pendingOsOpenPaths.push(payload);
+      }
+    }
+  });
+
+  app.whenReady().then(() => {
+    pendingOsOpenPaths.push(...collectPathArgs(process.argv));
+    buildAppMenu();
+    registerIpc();
+    createWindow();
+  });
+}
 
 app.on('window-all-closed', () => {
   ext.closeAllMcp();
