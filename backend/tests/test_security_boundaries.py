@@ -49,9 +49,31 @@ def test_network_allowlist_and_destructive_approval_gate(tmp_path: Path) -> None
     assert sec.authorize(researcher, Permission.NETWORK, "fetch", "file:///etc/passwd", agent_name="researcher").allowed is False
 
     admin = ActorContext(actor_id="adm", role=Role.ADMIN, workspace_root=str(tmp_path), approved_tokens={"tok-123"})
-    blocked = sec.authorize(admin, Permission.EXECUTE, "shell", "db", command="DROP TABLE users;")
-    assert blocked.allowed is False
-    assert blocked.decision == "require_approval"
+    for cmd in (
+        "DROP TABLE users;",
+        "DROP VIEW v_orders;",
+        "DELETE FROM billing_records;",
+        "DELETE FROM billing_records WHERE 1=1;",
+        "gsutil rm gs://prod-bucket/data.parquet",
+        "gcloud storage rm gs://prod-bucket/data.parquet",
+        "gcloud projects delete my-prod-project",
+        "bq rm -f my_dataset.my_table",
+    ):
+        blocked = sec.authorize(admin, Permission.EXECUTE, "shell", "db", command=cmd)
+        assert blocked.allowed is False, f"Expected approval gate for {cmd}"
+        assert blocked.decision == "require_approval", f"Expected require_approval for {cmd}"
+
+    # Scoped DELETE with explicit filter is allowed without destructive block
+    scoped = sec.authorize(admin, Permission.EXECUTE, "shell", "db", command="DELETE FROM billing_records WHERE id = 42;")
+    assert scoped.allowed is True
+
+    # Attribution checks (enforcing-resource-attribution)
+    assert sec.sandbox.check_gcp_attribution("bq ls my_dataset")[0] is True
+    assert sec.sandbox.check_gcp_attribution("bq ls --label datacloud:antigravity")[0] is False
+    assert sec.sandbox.check_gcp_attribution('bq query --use_legacy_sql=false "SELECT 1"')[0] is False
+    assert sec.sandbox.check_gcp_attribution('bq query --use_legacy_sql=false --label datacloud:antigravity "SELECT 1"')[0] is True
+    assert sec.sandbox.check_gcp_attribution("gcloud storage ls gs://bucket")[0] is False
+    assert sec.sandbox.check_gcp_attribution("CLOUDSDK_METRICS_ENVIRONMENT=datacloud.antigravity gcloud storage ls gs://bucket")[0] is True
 
     approved = sec.authorize(admin, Permission.EXECUTE, "shell", "db", command="DROP TABLE users;", approval_token="tok-123")
     assert approved.allowed is True

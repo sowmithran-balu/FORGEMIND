@@ -1,4 +1,5 @@
 const fs = require('node:fs/promises');
+const os = require('node:os');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const readline = require('node:readline');
@@ -32,55 +33,145 @@ async function readMdEntries(dirPath, mapFn) {
   }
 }
 
-async function getExtensionsOverview(workspaceRoot) {
-  const agentsRoot = path.join(path.resolve(workspaceRoot), '.agents');
+async function readJsonSafe(filePath) {
+  try {
+    return JSON.parse(await fs.readFile(filePath, 'utf8'));
+  } catch {
+    return null;
+  }
+}
+
+async function discoverSkillsInDir(skillsDir, baseRoot, scope = 'workspace') {
+  try {
+    const ents = await fs.readdir(skillsDir, { withFileTypes: true });
+    const out = [];
+    for (const ent of ents) {
+      if (!ent.isDirectory()) continue;
+      const skillFile = path.join(skillsDir, ent.name, 'SKILL.md');
+      try {
+        const content = await fs.readFile(skillFile, 'utf8');
+        const descMatch = content.match(/^description:\s*(.+)$/m);
+        out.push({
+          name: ent.name,
+          scope,
+          relativePath: path.relative(baseRoot, skillFile).replace(/\\/g, '/'),
+          description: descMatch ? descMatch[1].trim() : ent.name,
+          content,
+        });
+      } catch {
+        // skip directories without SKILL.md
+      }
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function collectMcpFromFile(mcpFile, sourceLabel, mcpServers) {
+  const parsed = await readJsonSafe(mcpFile);
+  if (!parsed || typeof parsed !== 'object') return;
+  for (const [name, cfg] of Object.entries(parsed.mcpServers || {})) {
+    if (mcpServers.some((m) => m.name === name)) continue;
+    mcpServers.push({
+      name,
+      command: cfg.command || '',
+      args: Array.isArray(cfg.args) ? cfg.args : [],
+      source: sourceLabel,
+    });
+  }
+}
+
+async function discoverPluginsInDir(pluginsDir, baseRoot, scope = 'workspace') {
+  try {
+    const ents = await fs.readdir(pluginsDir, { withFileTypes: true });
+    const out = [];
+    for (const ent of ents) {
+      if (!ent.isDirectory()) continue;
+      const pluginDir = path.join(pluginsDir, ent.name);
+      const manifest = await readJsonSafe(path.join(pluginDir, 'plugin.json'));
+      if (!manifest) continue;
+      const bundledSkills = await discoverSkillsInDir(path.join(pluginDir, 'skills'), baseRoot, scope);
+      const bundledMcp = [];
+      await collectMcpFromFile(path.join(pluginDir, 'mcp_config.json'), `${scope}-plugin:${ent.name}`, bundledMcp);
+      out.push({
+        name: manifest.name || ent.name,
+        dir: ent.name,
+        version: manifest.version || '0.0.0',
+        description: manifest.description || '',
+        scope,
+        relativePath: path.relative(baseRoot, pluginDir).replace(/\\/g, '/'),
+        skills: bundledSkills,
+        mcpServers: bundledMcp,
+      });
+    }
+    return out;
+  } catch {
+    return [];
+  }
+}
+
+async function getExtensionsOverview(workspaceRoot, options = {}) {
+  const includeGlobal = options.includeGlobal !== false;
+  const resolvedRoot = path.resolve(workspaceRoot);
+  const agentsRoot = path.join(resolvedRoot, '.agents');
   const rules = await readMdEntries(path.join(agentsRoot, 'rules'), (name, full, content) => ({
     name: name.replace(/\.md$/i, ''),
-    relativePath: path.relative(workspaceRoot, full).replace(/\\/g, '/'),
+    relativePath: path.relative(resolvedRoot, full).replace(/\\/g, '/'),
     content,
   }));
 
   const customAgents = await readMdEntries(path.join(agentsRoot, 'agents'), (name, full, content) => ({
     id: name.replace(/\.md$/i, ''),
-    relativePath: path.relative(workspaceRoot, full).replace(/\\/g, '/'),
+    relativePath: path.relative(resolvedRoot, full).replace(/\\/g, '/'),
     summary: content.split(/\r?\n/)[0] || name,
   }));
 
   const workflows = await readMdEntries(path.join(agentsRoot, 'workflows'), (name, full, content) => ({
     name: name.replace(/\.md$/i, ''),
-    relativePath: path.relative(workspaceRoot, full).replace(/\\/g, '/'),
+    relativePath: path.relative(resolvedRoot, full).replace(/\\/g, '/'),
     content,
   }));
 
+  const skills = await discoverSkillsInDir(path.join(agentsRoot, 'skills'), resolvedRoot, 'workspace');
+  const plugins = await discoverPluginsInDir(path.join(agentsRoot, 'plugins'), resolvedRoot, 'workspace');
+
+  if (includeGlobal) {
+    const geminiConfig = path.join(os.homedir(), '.gemini', 'config');
+    const geminiAgy = path.join(os.homedir(), '.gemini', 'antigravity');
+    for (const globalSkillsRoot of [path.join(geminiConfig, 'skills'), path.join(geminiAgy, 'skills')]) {
+      const found = await discoverSkillsInDir(globalSkillsRoot, path.dirname(globalSkillsRoot), 'global');
+      for (const sk of found) {
+        if (!skills.some((existing) => existing.name === sk.name)) skills.push(sk);
+      }
+    }
+    const globalPlugins = await discoverPluginsInDir(path.join(geminiConfig, 'plugins'), geminiConfig, 'global');
+    for (const gp of globalPlugins) {
+      if (!plugins.some((existing) => existing.dir === gp.dir)) plugins.push(gp);
+    }
+  }
+
   let hooks = { PreToolUse: [], PostToolUse: [] };
-  try {
-    const rawHooks = await fs.readFile(path.join(agentsRoot, 'hooks.json'), 'utf8');
-    const parsed = JSON.parse(rawHooks);
+  const parsedHooks = await readJsonSafe(path.join(agentsRoot, 'hooks.json'));
+  if (parsedHooks) {
     hooks = {
-      PreToolUse: Array.isArray(parsed.PreToolUse) ? parsed.PreToolUse : [],
-      PostToolUse: Array.isArray(parsed.PostToolUse) ? parsed.PostToolUse : [],
+      PreToolUse: Array.isArray(parsedHooks.PreToolUse) ? parsedHooks.PreToolUse : [],
+      PostToolUse: Array.isArray(parsedHooks.PostToolUse) ? parsedHooks.PostToolUse : [],
     };
-  } catch {
-    // no hooks configured
   }
 
   const mcpServers = [];
-  try {
-    const rawMcp = await fs.readFile(path.join(agentsRoot, 'mcp_config.json'), 'utf8');
-    const parsed = JSON.parse(rawMcp);
-    for (const [name, cfg] of Object.entries(parsed.mcpServers || {})) {
-      mcpServers.push({
-        name,
-        command: cfg.command || '',
-        args: Array.isArray(cfg.args) ? cfg.args : [],
-        source: '.agents/mcp_config.json',
-      });
+  await collectMcpFromFile(path.join(agentsRoot, 'mcp_config.json'), '.agents/mcp_config.json', mcpServers);
+  for (const pl of plugins) {
+    for (const sk of pl.skills || []) {
+      if (!skills.some((existing) => existing.name === sk.name)) skills.push(sk);
     }
-  } catch {
-    // no mcp_config.json
+    for (const srv of pl.mcpServers || []) {
+      if (!mcpServers.some((existing) => existing.name === srv.name)) mcpServers.push(srv);
+    }
   }
 
-  return { rules, customAgents, workflows, hooks, mcpServers };
+  return { rules, customAgents, workflows, skills, plugins, hooks, mcpServers };
 }
 
 function runHookProcess(command, inputPayload) {
@@ -185,6 +276,8 @@ async function callMcpTool(workspaceRoot, serverName, toolName, args = {}) {
 }
 
 module.exports = {
+  discoverSkillsInDir,
+  discoverPluginsInDir,
   getExtensionsOverview,
   runLifecycleHooks,
   discoverMcpTools,

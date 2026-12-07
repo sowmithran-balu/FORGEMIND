@@ -108,4 +108,39 @@ describe('extensionsService (Rules, Hooks, and MCP Stdio)', () => {
     const res = await ext.callMcpTool(dir, 'demo', 'ping', { msg: 'forgemind' });
     expect(res).toEqual({ pong: 'forgemind' });
   });
+
+  it('discovers workspace skills and plugin bundles with bundled MCP servers', async () => {
+    const dir = await makeTempWorkspace();
+    await fs.mkdir(path.join(dir, '.agents', 'skills', 'demo-skill'), { recursive: true });
+    await fs.writeFile(
+      path.join(dir, '.agents', 'skills', 'demo-skill', 'SKILL.md'),
+      '---\nname: demo-skill\ndescription: Verify workspace skill loading\n---\n# Demo\n',
+      'utf8'
+    );
+
+    const pluginDir = path.join(dir, '.agents', 'plugins', 'demo-pack');
+    await fs.mkdir(path.join(pluginDir, 'skills', 'pack-skill'), { recursive: true });
+    await fs.writeFile(
+      path.join(pluginDir, 'plugin.json'),
+      JSON.stringify({ name: 'demo-pack', version: '1.2.0', description: 'Bundled pack' }),
+      'utf8'
+    );
+    await fs.writeFile(
+      path.join(pluginDir, 'skills', 'pack-skill', 'SKILL.md'),
+      '---\nname: pack-skill\ndescription: Skill from plugin\n---\n',
+      'utf8'
+    );
+    await fs.writeFile(
+      path.join(pluginDir, 'mcp_config.json'),
+      JSON.stringify({ mcpServers: { bundled: { command: 'node', args: ['-v'] } } }),
+      'utf8'
+    );
+
+    const overview = await ext.getExtensionsOverview(dir, { includeGlobal: false });
+    expect(overview.skills.map((s: { name: string }) => s.name)).toContain('demo-skill');
+    expect(overview.skills.map((s: { name: string }) => s.name)).toContain('pack-skill');
+    expect(overview.plugins).toHaveLength(1);
+    expect(overview.plugins[0].name).toBe('demo-pack');
+    expect(overview.mcpServers.map((m: { name: string }) => m.name)).toContain('bundled');
+  });
 });

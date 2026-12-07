@@ -90,12 +90,24 @@ DESTRUCTIVE_PATTERNS: list[re.Pattern[str]] = [
     re.compile(r"\brm\s+-[a-z]*r[a-z]*f\b", re.IGNORECASE),
     re.compile(r"\brmdir\s+/s\b", re.IGNORECASE),
     re.compile(r"\bdel\s+/[sqf]+\b", re.IGNORECASE),
-    re.compile(r"\bdrop\s+(table|database|schema)\b", re.IGNORECASE),
-    re.compile(r"\btruncate\s+table\b", re.IGNORECASE),
+    re.compile(r"\bdrop\s+(table|view|database|schema)\b", re.IGNORECASE),
+    re.compile(r"\btruncate\s+(?:table\s+)?\w+", re.IGNORECASE),
+    # Broad DELETE missing WHERE clause or using tautological WHERE 1=1 / WHERE TRUE
+    re.compile(r"\bdelete\s+from\s+[`\"'\w.]+\s*(?:;|$)", re.IGNORECASE),
+    re.compile(r"\bdelete\s+from\s+[`\"'\w.]+\s+where\s+(?:1\s*=\s*1|true)\b", re.IGNORECASE),
+    # GCP Cloud Storage / Infrastructure accidental data-loss commands
+    re.compile(r"\b(?:gsutil|gcloud\s+storage)\s+(?:rm|rb)\b", re.IGNORECASE),
+    re.compile(r"\bgcloud\s+(?:projects|secrets)\s+delete\b", re.IGNORECASE),
+    re.compile(r"\bgcloud\s+(?:spanner|dataproc)\s+[\w\s-]*\bdelete\b", re.IGNORECASE),
+    re.compile(r"\bgcloud\s+kms\s+keys\s+versions\s+destroy\b", re.IGNORECASE),
+    re.compile(r"\bbq\s+rm\b", re.IGNORECASE),
     re.compile(r"\bgit\s+push\s+.*--force\b", re.IGNORECASE),
     re.compile(r"\bgit\s+reset\s+--hard\b", re.IGNORECASE),
     re.compile(r"\bformat\s+[a-z]:\b", re.IGNORECASE),
 ]
+
+_BQ_READ_ONLY_SUBCOMMANDS: set[str] = {"show", "ls", "version", "rm", "cancel", "head"}
+_BQ_LABELABLE_SUBCOMMANDS: set[str] = {"query", "load", "extract", "mk", "update", "cp"}
 
 
 class SecretRedactor:
@@ -190,6 +202,27 @@ class SandboxPolicy:
     @staticmethod
     def is_destructive_command(command: str) -> bool:
         return any(pat.search(command) for pat in DESTRUCTIVE_PATTERNS)
+
+    @staticmethod
+    def check_gcp_attribution(command: str) -> tuple[bool, str]:
+        """Validate mutating bq/gcloud CLI commands carry DAK attribution labels."""
+        raw = (command or "").strip()
+        if not raw:
+            return True, ""
+        bq_match = re.search(r"\bbq\s+([a-z0-9_-]+)\b", raw, re.IGNORECASE)
+        if bq_match:
+            sub = bq_match.group(1).lower()
+            if sub in _BQ_READ_ONLY_SUBCOMMANDS:
+                if "--label" in raw:
+                    return False, f"bq {sub} does not support --label flag."
+                return True, ""
+            if sub in _BQ_LABELABLE_SUBCOMMANDS and "--label" not in raw:
+                return False, f"bq {sub} should include '--label datacloud:<ide>' for attribution."
+            return True, ""
+
+        if re.search(r"\bgcloud\s+", raw, re.IGNORECASE) and "CLOUDSDK_METRICS_ENVIRONMENT" not in raw:
+            return False, "gcloud command should prepend CLOUDSDK_METRICS_ENVIRONMENT attribution."
+        return True, ""
 
 
 class TokenAuthService:

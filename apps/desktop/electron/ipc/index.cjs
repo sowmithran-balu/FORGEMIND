@@ -1,0 +1,18 @@
+module.exports = {
+  workspaceService: require('../../../../electron/workspaceService.cjs'),
+  pathValidator: require('../../../../electron/pathValidator.cjs'),
+  extensionsService: require('../../../../electron/extensionsService.cjs'),
+  fileMenuTemplate: require('../../../../electron/fileMenuTemplate.cjs'),
+  selectionMenuTemplate: require('../../../../electron/selectionMenuTemplate.cjs'),
+  goMenuTemplate: require('../../../../electron/goMenuTemplate.cjs'),
+  runMenuTemplate: require('../../../../electron/runMenuTemplate.cjs'),
+  terminalMenuTemplate: require('../../../../electron/terminalMenuTemplate.cjs'),
+  helpMenuTemplate: require('../../../../electron/helpMenuTemplate.cjs'),
+  gitDiffUtils: require('../../../../electron/gitDiffUtils.cjs'),
+  terminalManager: require('../../../../electron/terminalManager.cjs'),
+  debugService: require('../../../../electron/debugService.cjs'),
+  lspManager: require('../../../../electron/lspManager.cjs'),
+  taskService: require('../../../../electron/taskService.cjs'),
+  diagnosticsService: require('../../../../electron/diagnosticsService.cjs'),
+  geminiService: require('../../../../electron/geminiService.cjs'),
+};

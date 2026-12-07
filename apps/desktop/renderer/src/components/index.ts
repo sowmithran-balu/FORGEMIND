@@ -1,0 +1,10 @@
+export { TopCommandBar } from '../../../../../src/components/layout/TopCommandBar';
+export { LeftNavSidebar } from '../../../../../src/components/layout/LeftNavSidebar';
+export { StatusBar } from '../../../../../src/components/layout/StatusBar';
+export { CommandPalette } from '../../../../../src/components/layout/CommandPalette';
+export { QuickPickModal, type QuickPickOption, type QuickPickRequest } from '../../../../../src/components/common/QuickPickModal';
+export { FileTypeIcon } from '../../../../../src/components/common/FileTypeIcon';
+export { ErrorBoundary } from '../../../../../src/components/common/ErrorBoundary';
+export { MaturityBadge, KeyCap, SectionHeader, SurfaceCard, ForgeLogoMark } from '../../../../../src/components/common/StatusBadges';
+export { AboutModal, FeedbackModal, ProcessExplorerView } from '../../../../../src/components/workbench/HelpDialogsAndExplorer';
+export { TopMenuBar } from '../../../../../src/core/menus/TopMenuBar';

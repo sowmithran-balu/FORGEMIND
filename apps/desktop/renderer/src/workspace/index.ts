@@ -1,0 +1,10 @@
+export { ProjectExplorerPanel } from '../../../../../src/components/workbench/ProjectExplorerPanel';
+export { ProjectHomeSection } from '../../../../../src/components/sections/ProjectHomeSection';
+export { ProjectIntelligenceSection } from '../../../../../src/components/sections/ProjectIntelligenceSection';
+export { LivePreviewSection } from '../../../../../src/components/sections/LivePreviewSection';
+export { getFileSystemProvider, type FileSystemProvider, type ReadFilePayload, type WriteFileResult } from '../../../../../src/core/fs';
+export * from '../../../../../src/core/services/WorkspaceTrustService';
+export * from '../../../../../src/core/services/RecentItemsService';
+export * from '../../../../../src/core/services/ProfileService';
+export * from '../../../../../src/services/workspaceSearchService';
+export * from '../../../../../src/utils/entryNameValidator';

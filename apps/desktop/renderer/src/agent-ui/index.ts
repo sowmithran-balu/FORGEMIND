@@ -1,0 +1,9 @@
+export { AgentPanel } from '../../../../../src/components/workbench/AgentPanel';
+export { AssistantPanel } from '../../../../../src/components/workbench/AssistantPanel';
+export { AgentCommandCenterSection } from '../../../../../src/components/sections/AgentCommandCenterSection';
+export { MemoryCenterSection } from '../../../../../src/components/sections/MemoryCenterSection';
+export { ResearchStudioSection } from '../../../../../src/components/sections/ResearchStudioSection';
+export { TruthEngineSection } from '../../../../../src/components/sections/TruthEngineSection';
+export { DomainHubSection } from '../../../../../src/components/sections/DomainHubSection';
+export { engineClient } from '../../../../../src/services/engineClient';
+export { getBridge } from '../../../../../src/services/desktopBridge';

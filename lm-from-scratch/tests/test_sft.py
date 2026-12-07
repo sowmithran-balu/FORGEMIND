@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import sys
 from pathlib import Path
 
@@ -15,14 +16,24 @@ if str(PROJECT_ROOT) not in sys.path:
 from models.forgemind_gpt import ForgemindGPT, GPTConfig
 from scripts.chat import execute_workspace_tool, parse_tool_calls
 from scripts.prepare_sft import prepare_sft_dataset
+from scripts.train_lora import bootstrap_ci
 from scripts.train_sft import SFTConfig, encode_chatml_with_assistant_mask, train_sft
 
 
 def test_prepare_sft_and_assistant_loss_masking(tmp_path: Path) -> None:
     meta = prepare_sft_dataset(tmp_path, hf_samples=0, antigravity_repeat=2, val_ratio=0.1, seed=42)
     assert meta["train_examples"] > 10
-    assert (tmp_path / "data" / "sft" / "train.jsonl").exists()
-    assert (tmp_path / "data" / "sft" / "val.jsonl").exists()
+    assert meta["data_quality"]["group_split_verified"] is True
+    assert meta["data_quality"]["group_leakage_count"] == 0
+
+    train_rows = [json.loads(line) for line in (tmp_path / "data" / "sft" / "train.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    val_rows = [json.loads(line) for line in (tmp_path / "data" / "sft" / "val.jsonl").read_text(encoding="utf-8").splitlines() if line.strip()]
+    assert train_rows and val_rows
+    assert not ({r["content_hash"] for r in train_rows} & {r["content_hash"] for r in val_rows})
+    assert not ({r["group_id"] for r in train_rows} & {r["group_id"] for r in val_rows})
+
+    low, high = bootstrap_ci([1.0, 2.0, 3.0, 4.0], n_resamples=100, seed=42)
+    assert 1.0 <= low <= high <= 4.0
 
     tok = AutoTokenizer.from_pretrained("gpt2", local_files_only=True)
     msgs = [

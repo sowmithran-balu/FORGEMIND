@@ -61,8 +61,41 @@ def _discover_skills(agents_root: Path, root: Path) -> list[dict[str, Any]]:
     return out
 
 
+def _discover_plugins(plugins_dir: Path, root: Path, scope: str) -> list[dict[str, Any]]:
+    if not plugins_dir.exists() or not plugins_dir.is_dir():
+        return []
+    found: list[dict[str, Any]] = []
+    for d in sorted(plugins_dir.iterdir()):
+        if not d.is_dir():
+            continue
+        manifest = d / "plugin.json"
+        if not manifest.exists():
+            continue
+        try:
+            meta = json.loads(manifest.read_text(encoding="utf-8", errors="replace"))
+        except Exception:
+            continue
+        plugin_skills = [s["name"] for s in _discover_skills(d, root)]
+        try:
+            rel = manifest.relative_to(root).as_posix()
+        except ValueError:
+            rel = str(manifest)
+        found.append(
+            {
+                "name": str(meta.get("name") or d.name),
+                "dir": d.name,
+                "version": str(meta.get("version") or "0.0.0"),
+                "description": str(meta.get("description") or ""),
+                "scope": scope,
+                "relativePath": rel,
+                "skills": plugin_skills,
+            }
+        )
+    return found
+
+
 def list_antigravity_extensions(workspace_root: str) -> dict[str, Any]:
-    """Inspect .agents/{rules,skills,workflows,agents,hooks.json,mcp_config.json}."""
+    """Inspect .agents/{rules,skills,workflows,agents,plugins,hooks.json,mcp_config.json} and global Antigravity customizations."""
     root = Path(workspace_root).resolve()
     agents_dir = root / ".agents"
 
@@ -70,14 +103,22 @@ def list_antigravity_extensions(workspace_root: str) -> dict[str, Any]:
     workflows = _read_markdown_folder(agents_dir / "workflows", root)
     custom_agents = _read_markdown_folder(agents_dir / "agents", root)
     skills = _discover_skills(agents_dir, root)
+    for sk in skills:
+        sk["scope"] = "workspace"
 
-    # Also include global skills directory if present
-    global_skills_root = Path.home() / ".gemini" / "antigravity" / "skills"
-    if global_skills_root.exists():
-        for gskill in _discover_skills(global_skills_root.parent, global_skills_root.parent):
-            gskill["scope"] = "global"
-            if not any(s["name"] == gskill["name"] for s in skills):
-                skills.append(gskill)
+    # Discover global skills from both ~/.gemini/config/skills and ~/.gemini/antigravity/skills
+    for global_base in (Path.home() / ".gemini" / "config", Path.home() / ".gemini" / "antigravity"):
+        if (global_base / "skills").exists():
+            for gskill in _discover_skills(global_base, global_base):
+                gskill["scope"] = "global"
+                if not any(s["name"] == gskill["name"] for s in skills):
+                    skills.append(gskill)
+
+    plugins = _discover_plugins(agents_dir / "plugins", root, "workspace")
+    global_plugins_dir = Path.home() / ".gemini" / "config" / "plugins"
+    for gplug in _discover_plugins(global_plugins_dir, Path.home() / ".gemini" / "config", "global"):
+        if not any(p["dir"] == gplug["dir"] for p in plugins):
+            plugins.append(gplug)
 
     hooks: dict[str, Any] = {"PreToolUse": [], "PostToolUse": []}
     hooks_file = agents_dir / "hooks.json"
@@ -108,6 +149,7 @@ def list_antigravity_extensions(workspace_root: str) -> dict[str, Any]:
         "workspace_root": str(root),
         "rules": rules,
         "skills": skills,
+        "plugins": plugins,
         "workflows": workflows,
         "custom_agents": custom_agents,
         "hooks": hooks,

@@ -26,8 +26,8 @@ const DECLARED_PACKS_SUMMARY: DomainCatalogItem[] = [
     name: 'AI / Machine Learning',
     version: '0.1.0',
     implemented: false,
-    supported_project_types: ['PyTorch', 'LangGraph'],
-    tools_and_sdks: ['langgraph', 'pgvector'],
+    supported_project_types: ['PyTorch', 'LoRA SFT', 'LangGraph'],
+    tools_and_sdks: ['torch', 'peft', 'langgraph', 'pgvector'],
     permissions: ['workspace:read'],
     limitations: ['Requires domain activation'],
   },
@@ -67,6 +67,7 @@ export const DomainHubSection: React.FC<{
     npm_dev_dependencies: Record<string, string>;
     npm_scripts: Record<string, string>;
     python_packages: string[];
+    python_manager?: string;
   } | null>(null);
   const [pkgManager, setPkgManager] = useState<'npm' | 'pip'>('npm');
   const [pkgName, setPkgName] = useState('');
@@ -80,7 +81,8 @@ export const DomainHubSection: React.FC<{
 
   const [extData, setExtData] = useState<{
     rules: Array<{ name: string; relativePath: string; content: string }>;
-    skills: Array<{ name: string; relativePath: string; description: string }>;
+    skills: Array<{ name: string; relativePath: string; description: string; scope?: string }>;
+    plugins?: Array<{ name: string; dir: string; version: string; description: string; scope: string; relativePath: string; skills: string[] }>;
     workflows: Array<{ name: string; relativePath: string }>;
     custom_agents: Array<{ name: string; relativePath: string }>;
     hooks: { PreToolUse: Array<{ matcher?: string; command: string }>; PostToolUse: Array<{ matcher?: string; command: string }> };
@@ -331,8 +333,13 @@ export const DomainHubSection: React.FC<{
 
               <div className="mt-4 space-y-1.5 border-t border-[#2B2B2B] pt-3 text-xs">
                 <div className="text-[11px] font-medium text-[#868686]">
-                  Discovered: {extData?.rules.length ?? 0} rules · {extData?.skills.length ?? 0} skills · {extData?.workflows.length ?? 0} workflows · {extData?.custom_agents.length ?? 0} subagents
+                  Discovered: {extData?.plugins?.length ?? 0} plugins · {extData?.rules.length ?? 0} rules · {extData?.skills.length ?? 0} skills · {extData?.workflows.length ?? 0} workflows · {extData?.custom_agents.length ?? 0} subagents
                 </div>
+                {(extData?.plugins || []).map((pl) => (
+                  <div key={`${pl.scope}-${pl.dir}`} className="rounded border border-[#2B2B2B] bg-[#141416] px-2 py-1 text-[11px] text-purple-300">
+                    <span className="font-mono font-medium">Plugin: {pl.name}</span> v{pl.version} ({pl.scope}) — <span className="text-[#8A8F98]">{pl.skills.length} skill(s)</span>
+                  </div>
+                ))}
                 {(extData?.rules || []).map((r) => (
                   <div key={r.relativePath} className="rounded border border-[#2B2B2B] bg-[#141416] px-2 py-1 font-mono text-[11px] text-amber-200">
                     Rule: {r.name} ({r.relativePath})
@@ -496,7 +503,7 @@ export const DomainHubSection: React.FC<{
                     className="w-full rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1.5 text-[#CCCCCC] outline-none"
                   >
                     <option value="npm">Node.js (npm install)</option>
-                    <option value="pip">Python (.venv pip install)</option>
+                    <option value="pip">Python ({packagesData?.python_manager ?? 'venv-pip'})</option>
                   </select>
                 </div>
                 <div>
@@ -591,7 +598,7 @@ export const DomainHubSection: React.FC<{
                 </SurfaceCard>
 
                 <SurfaceCard
-                  title={`Python Packages (${packagesData?.python_packages.length ?? 0})`}
+                  title={`Python Packages (${packagesData?.python_packages.length ?? 0}) · ${packagesData?.python_manager ?? 'venv-pip'}`}
                   badge={<Package className="h-4 w-4 text-[#FFD43B]" />}
                 >
                   <div className="flex max-h-48 flex-wrap gap-1.5 overflow-y-auto">

@@ -4,7 +4,9 @@ from __future__ import annotations
 
 import argparse
 import json
+import math
 import os
+import random
 import sys
 import time
 from dataclasses import dataclass
@@ -106,59 +108,100 @@ def encode_qwen_chat_with_mask(
     return input_ids, labels
 
 
-class QwenChatDataset(Dataset[tuple[list[int], list[int]]]):
+class QwenChatDataset(Dataset[tuple[list[int], list[int], str]]):
     def __init__(self, jsonl_path: Path, tok: Any, max_len: int) -> None:
-        self.items: list[tuple[list[int], list[int]]] = []
+        self.items: list[tuple[list[int], list[int], str]] = []
         for raw in jsonl_path.read_text(encoding="utf-8").splitlines():
             if not raw.strip():
                 continue
             row = json.loads(raw)
             pair = encode_qwen_chat_with_mask(row["messages"], tok, max_len)
             if pair is not None:
-                self.items.append(pair)
+                self.items.append((pair[0], pair[1], str(row.get("source") or "unknown")))
 
     def __len__(self) -> int:
         return len(self.items)
 
-    def __getitem__(self, idx: int) -> tuple[list[int], list[int]]:
+    def __getitem__(self, idx: int) -> tuple[list[int], list[int], str]:
         return self.items[idx]
 
 
 def _make_collate_fn(pad_id: int):
-    def collate(batch: list[tuple[list[int], list[int]]]) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor]:
+    def collate(batch: list[tuple[list[int], list[int], str]]) -> tuple[torch.Tensor, torch.Tensor, torch.Tensor, list[str]]:
         max_b = max(len(x[0]) for x in batch)
         input_ids = torch.full((len(batch), max_b), pad_id, dtype=torch.long)
         labels = torch.full((len(batch), max_b), -100, dtype=torch.long)
         attn_mask = torch.zeros((len(batch), max_b), dtype=torch.long)
-        for i, (ids, lbls) in enumerate(batch):
+        sources: list[str] = []
+        for i, (ids, lbls, src) in enumerate(batch):
             n = len(ids)
             input_ids[i, :n] = torch.tensor(ids, dtype=torch.long)
             labels[i, :n] = torch.tensor(lbls, dtype=torch.long)
             attn_mask[i, :n] = 1
-        return input_ids, attn_mask, labels
+            sources.append(src)
+        return input_ids, attn_mask, labels, sources
 
     return collate
 
 
+def bootstrap_ci(values: list[float], n_resamples: int = 200, seed: int = 1337) -> tuple[float, float]:
+    """Compute a 95% bootstrap confidence interval for mean metric stability."""
+    if not values:
+        return (0.0, 0.0)
+    if len(values) == 1:
+        return (round(values[0], 4), round(values[0], 4))
+    rng = random.Random(seed)
+    n = len(values)
+    means: list[float] = []
+    for _ in range(n_resamples):
+        sample = [values[rng.randrange(n)] for _ in range(n)]
+        means.append(sum(sample) / n)
+    means.sort()
+    low = means[max(0, int(0.025 * len(means)))]
+    high = means[min(len(means) - 1, int(0.975 * len(means)))]
+    return (round(low, 4), round(high, 4))
+
+
 @torch.no_grad()
-def _eval_lora(model: Any, loader: DataLoader[Any], device: torch.device) -> float:
+def _eval_lora(
+    model: Any,
+    loader: DataLoader[Any],
+    device: torch.device,
+    *,
+    max_eval_batches: int | None = None,
+) -> dict[str, Any]:
     was_train = model.training
     model.eval()
-    total = 0.0
-    n = 0
-    for ids, mask, lbls in loader:
+    batch_losses: list[float] = []
+    slice_losses: dict[str, list[float]] = {}
+    for n, (ids, mask, lbls, sources) in enumerate(loader):
+        if max_eval_batches is not None and n >= max_eval_batches:
+            break
         ids = ids.to(device, non_blocking=(device.type == "cuda"))
         mask = mask.to(device, non_blocking=(device.type == "cuda"))
         lbls = lbls.to(device, non_blocking=(device.type == "cuda"))
         with torch.amp.autocast(device_type="cuda", dtype=torch.bfloat16) if device.type == "cuda" else torch.enable_grad():
             out = model(input_ids=ids, attention_mask=mask, labels=lbls)
-        total += float(out.loss.item())
-        n += 1
-        if n >= 20:
-            break
+        loss_val = float(out.loss.item())
+        if math.isfinite(loss_val):
+            batch_losses.append(loss_val)
+            for src in set(sources):
+                slice_losses.setdefault(src, []).append(loss_val)
     if was_train:
         model.train()
-    return total / max(1, n)
+    mean_loss = sum(batch_losses) / max(1, len(batch_losses))
+    ci_low, ci_high = bootstrap_ci(batch_losses)
+    slices = {
+        src: round(sum(vals) / len(vals), 4)
+        for src, vals in sorted(slice_losses.items())
+        if vals
+    }
+    return {
+        "loss": mean_loss,
+        "ci95": [ci_low, ci_high],
+        "slices": slices,
+        "batches_evaluated": len(batch_losses),
+    }
 
 
 def train_lora(cfg: LoraTrainConfig, project_root: Path | None = None) -> dict[str, Any]:
@@ -231,10 +274,18 @@ def train_lora(cfg: LoraTrainConfig, project_root: Path | None = None) -> dict[s
         "val_steps": [],
         "val_losses": [],
         "val_ppls": [],
+        "val_ci95": [],
     }
     opt_step = 0
     best_val = float("inf")
+    best_eval_detail: dict[str, Any] = {}
     t0 = time.perf_counter()
+
+    baseline_eval = _eval_lora(model, val_loader, device) if len(val_loader) > 0 else {"loss": None, "ci95": [0.0, 0.0], "slices": {}}
+    if baseline_eval["loss"] is not None:
+        tqdm.write(
+            f"[lora baseline] val_loss={baseline_eval['loss']:.4f} ci95={baseline_eval['ci95']}"
+        )
 
     for epoch in range(1, cfg.epochs + 1):
         if cfg.max_steps is not None and opt_step >= cfg.max_steps:
@@ -244,7 +295,7 @@ def train_lora(cfg: LoraTrainConfig, project_root: Path | None = None) -> dict[s
         acc_loss = 0.0
         acc_n = 0
         pbar = tqdm(train_loader, desc=f"LoRA Epoch {epoch}/{cfg.epochs}", ncols=100)
-        for ids, mask, lbls in pbar:
+        for ids, mask, lbls, _sources in pbar:
             ids = ids.to(device, non_blocking=(device.type == "cuda"))
             mask = mask.to(device, non_blocking=(device.type == "cuda"))
             lbls = lbls.to(device, non_blocking=(device.type == "cuda"))
@@ -283,29 +334,35 @@ def train_lora(cfg: LoraTrainConfig, project_root: Path | None = None) -> dict[s
             pbar.set_postfix(step=opt_step, loss=f"{step_loss:.3f}", lr=f"{lr:.1e}", vram=vram_str)
 
             if cfg.eval_every > 0 and opt_step % cfg.eval_every == 0 and len(val_loader) > 0:
-                vl = _eval_lora(model, val_loader, device)
+                ev = _eval_lora(model, val_loader, device)
+                vl = float(ev["loss"])
                 history["val_steps"].append(opt_step)
                 history["val_losses"].append(vl)
                 history["val_ppls"].append(float(torch.exp(torch.tensor(min(vl, 20.0)))))
+                history["val_ci95"].append(ev["ci95"])
                 if vl < best_val:
                     best_val = vl
+                    best_eval_detail = ev
                     model.save_pretrained(adapter_dir)
                     tok.save_pretrained(adapter_dir)
-                tqdm.write(f"[lora eval] step={opt_step} val_loss={vl:.4f} best_val={best_val:.4f}")
+                tqdm.write(f"[lora eval] step={opt_step} val_loss={vl:.4f} ci95={ev['ci95']} best_val={best_val:.4f}")
 
             if cfg.max_steps is not None and opt_step >= cfg.max_steps:
                 break
 
         if len(val_loader) > 0 and opt_step > 0:
-            vl = _eval_lora(model, val_loader, device)
+            ev = _eval_lora(model, val_loader, device)
+            vl = float(ev["loss"])
             history["val_steps"].append(opt_step)
             history["val_losses"].append(vl)
             history["val_ppls"].append(float(torch.exp(torch.tensor(min(vl, 20.0)))))
+            history["val_ci95"].append(ev["ci95"])
             if vl < best_val:
                 best_val = vl
+                best_eval_detail = ev
                 model.save_pretrained(adapter_dir)
                 tok.save_pretrained(adapter_dir)
-            print(f"[lora epoch {epoch}] val_loss={vl:.4f}, best_val={best_val:.4f}")
+            print(f"[lora epoch {epoch}] val_loss={vl:.4f}, ci95={ev['ci95']}, best_val={best_val:.4f}")
 
     if best_val == float("inf"):
         model.save_pretrained(adapter_dir)
@@ -313,6 +370,7 @@ def train_lora(cfg: LoraTrainConfig, project_root: Path | None = None) -> dict[s
 
     plot_path = plot_training_curves(history, plots_dir / "lora_sft_loss.png")
     elapsed = time.perf_counter() - t0
+    baseline_loss = baseline_eval.get("loss")
     metrics = {
         "base_model": cfg.base_model,
         "steps": opt_step,
@@ -320,8 +378,16 @@ def train_lora(cfg: LoraTrainConfig, project_root: Path | None = None) -> dict[s
         "val_examples": len(val_ds),
         "elapsed_sec": round(elapsed, 2),
         "peak_vram_gb": round(torch.cuda.max_memory_allocated(device) / (1024 ** 3), 3) if device.type == "cuda" else 0.0,
+        "baseline_val_loss": round(float(baseline_loss), 4) if baseline_loss is not None else None,
         "final_train_loss": history["train_losses"][-1] if history["train_losses"] else None,
-        "best_val_loss": best_val if best_val < float("inf") else None,
+        "best_val_loss": round(best_val, 4) if best_val < float("inf") else None,
+        "best_val_ci95": best_eval_detail.get("ci95"),
+        "val_loss_delta": (
+            round(float(baseline_loss) - best_val, 4)
+            if baseline_loss is not None and best_val < float("inf")
+            else None
+        ),
+        "slice_val_losses": best_eval_detail.get("slices", {}),
         "adapter_dir": str(adapter_dir),
         "plot_path": str(plot_path),
         "history": history,

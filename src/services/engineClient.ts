@@ -464,6 +464,7 @@ export const engineClient = {
       npm_dev_dependencies: Record<string, string>;
       npm_scripts: Record<string, string>;
       python_packages: string[];
+      python_manager?: string;
     }>(`/api/extensions/packages?workspace_root=${encodeURIComponent(workspaceRoot)}`),
   installPackage: (payload: {
     workspace_root: string;
@@ -672,6 +673,7 @@ export const engineClient = {
       workspace_root: string;
       rules: Array<{ name: string; relativePath: string; content: string }>;
       skills: Array<{ name: string; relativePath: string; description: string; content: string; scope?: string }>;
+      plugins?: Array<{ name: string; dir: string; version: string; description: string; scope: string; relativePath: string; skills: string[] }>;
       workflows: Array<{ name: string; relativePath: string; content: string }>;
       custom_agents: Array<{ name: string; relativePath: string; preview: string; content: string }>;
       hooks: { PreToolUse: Array<{ matcher?: string; command: string }>; PostToolUse: Array<{ matcher?: string; command: string }> };

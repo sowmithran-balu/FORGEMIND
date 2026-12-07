@@ -3,6 +3,25 @@ name = "forgemind-engine"
 version = "0.1.0"
 description = "FORGEMIND Multi-Agent Orchestration, Truth Engine, Experience Memory, Graph, Research, Domain Packs, and Security Backend"
 requires-python = ">=3.11"
+dependencies = [
+  "fastapi>=0.165.0",
+  "uvicorn>=0.55.0",
+  "openai>=3.63.0",
+  "langgraph>=1.2.24",
+  "langchain-core>=1.8.5",
+  "pydantic>=2.14.4",
+  "httpx>=0.29.0",
+  "psycopg>=3.3.9",
+  "pgvector>=0.5.1",
+  "PyYAML>=6.0.4",
+  "beautifulsoup4>=4.15.0",
+  "playwright>=1.65.3",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pytest>=9.2.0",
+]
 
 [tool.pytest.ini_options]
 pythonpath = ["."]

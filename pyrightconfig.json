@@ -1,0 +1,21 @@
+{
+  "venvPath": "./backend",
+  "venv": ".venv",
+  "pythonVersion": "3.14",
+  "typeCheckingMode": "basic",
+  "extraPaths": [
+    "./backend",
+    ".",
+    "./lm-from-scratch",
+    "./lm-from-scratch/.venv/Lib/site-packages"
+  ],
+  "exclude": [
+    "**/node_modules",
+    "**/.venv",
+    "**/__pycache__",
+    "**/dist",
+    "**/.pytest_cache"
+  ],
+  "reportMissingImports": "error",
+  "reportMissingModuleSource": "none"
+}

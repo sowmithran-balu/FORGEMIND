@@ -372,6 +372,13 @@ def test_antigravity_customizations_policies_schedules_and_ide(
         )
         assert r.status_code == 200 and r.json()["ok"] is True
 
+    plugin_dir = tmp_path / ".agents" / "plugins" / "data-guard"
+    plugin_dir.mkdir(parents=True, exist_ok=True)
+    (plugin_dir / "plugin.json").write_text(
+        json.dumps({"name": "data-guard", "version": "1.0.0", "description": "Data quality pack"}),
+        encoding="utf-8",
+    )
+
     ov = client.get(f"/api/v1/extensions/overview?workspace_root={tmp_path}")
     assert ov.status_code == 200
     data = ov.json()
@@ -379,6 +386,7 @@ def test_antigravity_customizations_policies_schedules_and_ide(
     assert any(x["name"] == "deploy-check" for x in data["workflows"])
     assert any(x["name"] == "portfolio-audit" for x in data["skills"])
     assert any(x["name"] == "reviewer" for x in data["custom_agents"])
+    assert any(x["name"] == "data-guard" for x in data["plugins"])
 
     # 2. Schedule persistence + toggle + delete
     s_resp = client.post(
@@ -416,3 +424,81 @@ def test_antigravity_customizations_policies_schedules_and_ide(
     assert ac.status_code == 200
     assert "useState" in ac.json()["completion"]
     assert ac.json()["source"] == "local-heuristic"
+
+
+def test_canonical_domain_modules_import_cleanly() -> None:
+    import importlib.util
+
+    repo_root = Path(__file__).resolve().parents[2]
+    module_files = [
+        "backend/api/__init__.py",
+        "backend/workspace/__init__.py",
+        "backend/project-manager/__init__.py",
+        "backend/authentication/__init__.py",
+        "backend/audit/__init__.py",
+        "agent-engine/orchestrator/__init__.py",
+        "agent-engine/agents/planner/__init__.py",
+        "agent-engine/agents/researcher/__init__.py",
+        "agent-engine/agents/architect/__init__.py",
+        "agent-engine/agents/developer/__init__.py",
+        "agent-engine/agents/debugger/__init__.py",
+        "agent-engine/agents/tester/__init__.py",
+        "agent-engine/agents/critic/__init__.py",
+        "agent-engine/agents/verifier/__init__.py",
+        "agent-engine/workflows/__init__.py",
+        "agent-engine/task-manager/__init__.py",
+        "agent-engine/context-manager/__init__.py",
+        "agent-engine/communication/__init__.py",
+        "intelligence/model-gateway/__init__.py",
+        "intelligence/providers/ollama/__init__.py",
+        "intelligence/providers/openai/__init__.py",
+        "intelligence/inference/__init__.py",
+        "intelligence/prompts/__init__.py",
+        "workspace-engine/filesystem/__init__.py",
+        "workspace-engine/project-indexer/__init__.py",
+        "workspace-engine/code-analysis/__init__.py",
+        "workspace-engine/git/__init__.py",
+        "workspace-engine/terminal/__init__.py",
+        "workspace-engine/dap/__init__.py",
+        "workspace-engine/sandbox/__init__.py",
+        "memory-engine/conversation-memory/__init__.py",
+        "memory-engine/project-memory/__init__.py",
+        "memory-engine/experience-memory/__init__.py",
+        "memory-engine/user-preferences/__init__.py",
+        "memory-engine/retrieval/__init__.py",
+        "memory-engine/verification/__init__.py",
+        "domain-packs/software/__init__.py",
+        "domain-packs/ai-ml/__init__.py",
+        "domain-packs/cybersecurity/__init__.py",
+        "domain-packs/iot/__init__.py",
+        "domain-packs/robotics/__init__.py",
+        "domain-packs/electronics/__init__.py",
+        "domain-packs/cloud-devops/__init__.py",
+        "infrastructure/monitoring/healthcheck.py",
+    ]
+    for idx, rel in enumerate(module_files):
+        target = repo_root / rel
+        assert target.exists(), f"Missing module {rel}"
+        spec = importlib.util.spec_from_file_location(f"fgm_layout_{idx}", str(target))
+        assert spec is not None and spec.loader is not None
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+
+    # Verify static Pyright extraPaths resolves all imports across the 5 domain folders without needing sys.path mutation
+    import ast
+    import importlib.machinery
+    import sys
+
+    pyright_cfg = json.loads((repo_root / "pyrightconfig.json").read_text(encoding="utf-8"))
+    extra_paths = [str((repo_root / p).resolve()) for p in pyright_cfg["extraPaths"]]
+    for folder in ("agent-engine", "domain-packs", "intelligence", "memory-engine", "workspace-engine"):
+        for py_file in (repo_root / folder).rglob("*.py"):
+            tree = ast.parse(py_file.read_text(encoding="utf-8"), filename=str(py_file))
+            for node in ast.walk(tree):
+                if isinstance(node, ast.ImportFrom) and node.module:
+                    top = node.module.split(".")[0]
+                    if top in sys.stdlib_module_names:
+                        continue
+                    assert importlib.machinery.PathFinder.find_spec(top, extra_paths) is not None, (
+                        f"Static import '{node.module}' in {py_file} missing from pyrightconfig extraPaths"
+                    )

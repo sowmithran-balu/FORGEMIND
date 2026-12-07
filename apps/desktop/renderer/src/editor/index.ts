@@ -1,0 +1,10 @@
+export { MonacoEditorPanel } from '../../../../../src/components/workbench/MonacoEditorPanel';
+export { WelcomeEditorView } from '../../../../../src/components/workbench/WelcomeEditorView';
+export { editorService } from '../../../../../src/core/services/EditorService';
+export { navigationHistory } from '../../../../../src/core/services/navigationHistory';
+export { FILE_ACTION_SPECS, ORDERED_FILE_ACTION_SPECS, runFileAction, type FileActionId, type FileActionDeps } from '../../../../../src/renderer/commands/fileActions';
+export * from '../../../../../src/renderer/commands/editActions';
+export * from '../../../../../src/renderer/commands/selectionActions';
+export * from '../../../../../src/renderer/commands/goActions';
+export * from '../../../../../src/utils/languages';
+export * from '../../../../../src/utils/symbols';

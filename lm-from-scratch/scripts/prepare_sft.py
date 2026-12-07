@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 from pathlib import Path
@@ -295,6 +296,68 @@ def fetch_hf_instruct_conversations(max_samples: int, seed: int) -> list[dict[st
     return collected
 
 
+def _record_content_hash(messages: list[dict[str, Any]]) -> str:
+    normalized = json.dumps(
+        [{"role": str(m.get("role", "")).strip(), "content": str(m.get("content", "")).strip()} for m in messages],
+        ensure_ascii=False,
+        sort_keys=True,
+    )
+    return hashlib.sha256(normalized.encode("utf-8")).hexdigest()[:16]
+
+
+def _validate_and_dedup(
+    records: list[dict[str, Any]], seen_hashes: set[str]
+) -> tuple[list[dict[str, Any]], int, int]:
+    cleaned: list[dict[str, Any]] = []
+    dropped_empty = 0
+    dedup_removed = 0
+    for ep in records:
+        msgs = ep.get("messages")
+        if not isinstance(msgs, list):
+            dropped_empty += 1
+            continue
+        has_user = any(m.get("role") == "user" and str(m.get("content", "")).strip() for m in msgs)
+        has_asst = any(m.get("role") == "assistant" and str(m.get("content", "")).strip() for m in msgs)
+        if not (has_user and has_asst):
+            dropped_empty += 1
+            continue
+        h = _record_content_hash(msgs)
+        if h in seen_hashes:
+            dedup_removed += 1
+            continue
+        seen_hashes.add(h)
+        cleaned.append({**ep, "group_id": str(ep.get("group_id") or ep.get("id") or h), "content_hash": h})
+    return cleaned, dropped_empty, dedup_removed
+
+
+def _percentile(values: list[int], q: float) -> float:
+    if not values:
+        return 0.0
+    ordered = sorted(values)
+    idx = min(len(ordered) - 1, max(0, int(round((len(ordered) - 1) * q))))
+    return float(ordered[idx])
+
+
+def _summarize_split(records: list[dict[str, Any]]) -> dict[str, Any]:
+    sources: dict[str, int] = {}
+    turns: list[int] = []
+    chars: list[int] = []
+    for rec in records:
+        src = str(rec.get("source", "unknown"))
+        sources[src] = sources.get(src, 0) + 1
+        msgs = rec.get("messages") or []
+        turns.append(len(msgs))
+        chars.append(sum(len(str(m.get("content", ""))) for m in msgs))
+    return {
+        "count": len(records),
+        "sources": sources,
+        "turns_p50": _percentile(turns, 0.50),
+        "turns_p95": _percentile(turns, 0.95),
+        "chars_p50": _percentile(chars, 0.50),
+        "chars_p95": _percentile(chars, 0.95),
+    }
+
+
 def prepare_sft_dataset(
     project_root: Path | None = None,
     *,
@@ -303,27 +366,44 @@ def prepare_sft_dataset(
     val_ratio: float = 0.1,
     seed: int = 1337,
 ) -> dict[str, Any]:
-    """Build train.jsonl, val.jsonl, and meta.json under data/sft/."""
+    """Build train.jsonl, val.jsonl, and meta.json under data/sft/ with strict zero group leakage."""
     root = project_root or PROJECT_ROOT
     sft_dir = root / "data" / "sft"
     sft_dir.mkdir(parents=True, exist_ok=True)
 
-    curated = build_antigravity_episodes()
-    hf_records = fetch_hf_instruct_conversations(hf_samples, seed=seed)
-
-    # Upsample curated Antigravity episodes modestly so agentic tool syntax stays well-represented
-    all_records: list[dict[str, Any]] = []
-    for rep in range(max(1, antigravity_repeat)):
-        for idx, ep in enumerate(curated):
-            all_records.append({**ep, "id": f"{ep['id']}_r{rep}_{idx}"})
-    all_records.extend(hf_records)
+    seen_hashes: set[str] = set()
+    curated_raw = build_antigravity_episodes()
+    curated_clean, cur_dropped, cur_dedup = _validate_and_dedup(curated_raw, seen_hashes)
+    hf_raw = fetch_hf_instruct_conversations(hf_samples, seed=seed)
+    hf_clean, hf_dropped, hf_dedup = _validate_and_dedup(hf_raw, seen_hashes)
 
     rng = random.Random(seed)
-    rng.shuffle(all_records)
+    rng.shuffle(curated_clean)
+    rng.shuffle(hf_clean)
 
-    n_val = max(2, int(len(all_records) * val_ratio))
-    val_records = all_records[:n_val]
-    train_records = all_records[n_val:]
+    # Split unique base episodes/records BEFORE repeating training examples so validation stays strictly unseen
+    n_val_curated = max(2, min(len(curated_clean) - 1, int(round(len(curated_clean) * val_ratio)))) if len(curated_clean) > 2 else 0
+    val_curated = curated_clean[:n_val_curated]
+    train_curated = curated_clean[n_val_curated:]
+
+    n_val_hf = int(round(len(hf_clean) * val_ratio)) if hf_clean else 0
+    val_hf = hf_clean[:n_val_hf]
+    train_hf = hf_clean[n_val_hf:]
+
+    train_records: list[dict[str, Any]] = []
+    repeat_n = max(1, antigravity_repeat)
+    for rep in range(repeat_n):
+        for idx, ep in enumerate(train_curated):
+            train_records.append({**ep, "id": f"{ep['id']}_r{rep}_{idx}"})
+    train_records.extend(train_hf)
+    val_records: list[dict[str, Any]] = [*val_curated, *val_hf]
+
+    rng.shuffle(train_records)
+    rng.shuffle(val_records)
+
+    train_groups = {str(r.get("group_id") or r.get("content_hash")) for r in train_records}
+    val_groups = {str(r.get("group_id") or r.get("content_hash")) for r in val_records}
+    group_leakage_count = len(train_groups & val_groups)
 
     train_path = sft_dir / "train.jsonl"
     val_path = sft_dir / "val.jsonl"
@@ -331,18 +411,28 @@ def prepare_sft_dataset(
     val_path.write_text("\n".join(json.dumps(r, ensure_ascii=False) for r in val_records) + "\n", encoding="utf-8")
 
     meta = {
-        "total_examples": len(all_records),
+        "total_examples": len(train_records) + len(val_records),
         "train_examples": len(train_records),
         "val_examples": len(val_records),
-        "curated_unique_episodes": len(curated),
-        "curated_repeated": len(curated) * max(1, antigravity_repeat),
-        "hf_examples": len(hf_records),
+        "curated_unique_episodes": len(curated_clean),
+        "curated_train_episodes": len(train_curated),
+        "curated_val_episodes": len(val_curated),
+        "curated_repeated": len(train_curated) * repeat_n,
+        "hf_examples": len(hf_clean),
         "seed": seed,
+        "data_quality": {
+            "dropped_empty": cur_dropped + hf_dropped,
+            "dedup_removed": cur_dedup + hf_dedup,
+            "group_leakage_count": group_leakage_count,
+            "group_split_verified": group_leakage_count == 0,
+            "train_stats": _summarize_split(train_records),
+            "val_stats": _summarize_split(val_records),
+        },
     }
     (sft_dir / "meta.json").write_text(json.dumps(meta, indent=2), encoding="utf-8")
     print(
         f"[prepare_sft] Saved train={len(train_records)}, val={len(val_records)} "
-        f"(curated={len(curated)}x{antigravity_repeat}, hf={len(hf_records)}) -> {sft_dir}"
+        f"(curated_train={len(train_curated)}x{repeat_n}, curated_val={len(val_curated)}, hf={len(hf_clean)}, leakage={group_leakage_count}) -> {sft_dir}"
     )
     return meta
 

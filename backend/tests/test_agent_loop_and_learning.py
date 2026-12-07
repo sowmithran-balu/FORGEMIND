@@ -249,6 +249,7 @@ def test_slow_loop_learning_deploy_gate_and_rollback(tmp_path: Path) -> None:
 
 def test_workspace_api_tree_runner_and_package_validation(tmp_path: Path) -> None:
     from forgemind_engine.workspace_api import (
+        detect_python_package_manager,
         inspect_workspace_packages,
         install_workspace_package,
         list_workspace_tree,
@@ -273,6 +274,26 @@ def test_workspace_api_tree_runner_and_package_validation(tmp_path: Path) -> Non
     pkgs = inspect_workspace_packages(str(tmp_path))
     assert "zod" in pkgs["npm_dependencies"]
     assert pkgs["npm_scripts"]["test"] == "vitest"
+    assert pkgs["python_manager"] == "venv-pip"
+
+    # Priority order: uv -> poetry -> pipenv -> conda -> venv-pip
+    uv_dir = tmp_path / "proj_uv"
+    uv_dir.mkdir()
+    (uv_dir / "uv.lock").write_text("", encoding="utf-8")
+    assert detect_python_package_manager(uv_dir)["tool"] == "uv"
+
+    poetry_dir = tmp_path / "proj_poetry"
+    poetry_dir.mkdir()
+    (poetry_dir / "pyproject.toml").write_text("[tool.poetry]\nname='x'\n", encoding="utf-8")
+    assert detect_python_package_manager(poetry_dir)["tool"] == "poetry"
+
+    venv_dir = tmp_path / "proj_venv"
+    (venv_dir / ".venv" / "Scripts").mkdir(parents=True)
+    fake_pip = venv_dir / ".venv" / "Scripts" / "pip.exe"
+    fake_pip.write_text("", encoding="utf-8")
+    detected_venv = detect_python_package_manager(venv_dir)
+    assert detected_venv["tool"] == "venv-pip"
+    assert detected_venv["venv_pip"] == str(fake_pip)
 
     with pytest.raises(ValueError):
         install_workspace_package(sec, str(tmp_path), "npm", "bad; rm -rf /")

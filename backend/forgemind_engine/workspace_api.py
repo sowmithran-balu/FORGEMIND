@@ -453,6 +453,39 @@ def run_workspace_code(
         }
 
 
+def detect_python_package_manager(root: Path) -> dict[str, Any]:
+    """Detect the project's Python dependency manager in strict priority order."""
+    pyproject_text = ""
+    for candidate in (root / "pyproject.toml", root / "backend" / "pyproject.toml"):
+        if candidate.exists():
+            try:
+                pyproject_text = candidate.read_text(encoding="utf-8", errors="ignore")
+                break
+            except OSError:
+                pass
+
+    if (root / "uv.lock").exists() or "[tool.uv]" in pyproject_text:
+        return {"tool": "uv", "command_prefix": ["uv", "add"], "venv_pip": None}
+    if "[tool.poetry]" in pyproject_text:
+        return {"tool": "poetry", "command_prefix": ["poetry", "add"], "venv_pip": None}
+    if (root / "Pipfile").exists():
+        return {"tool": "pipenv", "command_prefix": ["pipenv", "install"], "venv_pip": None}
+    if (root / "environment.yml").exists():
+        return {"tool": "conda", "command_prefix": ["conda", "install", "-y"], "venv_pip": None}
+
+    for venv_dir in (root / ".venv", root / "backend" / ".venv", root / "lm-from-scratch" / ".venv"):
+        for rel in (("Scripts", "pip.exe"), ("bin", "pip")):
+            pip_bin = venv_dir.joinpath(*rel)
+            if pip_bin.exists():
+                return {
+                    "tool": "venv-pip",
+                    "command_prefix": [str(pip_bin), "install"],
+                    "venv_pip": str(pip_bin),
+                }
+
+    return {"tool": "venv-pip", "command_prefix": [sys.executable, "-m", "pip", "install"], "venv_pip": None}
+
+
 def inspect_workspace_packages(workspace_root: str) -> dict[str, Any]:
     root = Path(workspace_root).resolve()
     npm_deps: dict[str, str] = {}
@@ -483,11 +516,13 @@ def inspect_workspace_packages(workspace_root: str) -> dict[str, Any]:
             ]
             break
 
+    py_mgr = detect_python_package_manager(root)
     return {
         "npm_dependencies": npm_deps,
         "npm_dev_dependencies": npm_dev_deps,
         "npm_scripts": npm_scripts,
         "python_packages": python_packages,
+        "python_manager": py_mgr["tool"],
     }
 
 
@@ -508,8 +543,16 @@ def install_workspace_package(
         cmd_list = [_resolve_binary("npm"), *args]
         label = f"npm {' '.join(args)}"
     elif manager == "pip":
-        cmd_list = [sys.executable, "-m", "pip", "install", pkg]
-        label = f"pip install {pkg}"
+        py_mgr = detect_python_package_manager(root)
+        tool_name = str(py_mgr["tool"])
+        prefix = list(py_mgr["command_prefix"])
+        if tool_name in {"uv", "poetry"} and dev:
+            cmd_list = [_resolve_binary(prefix[0]), *prefix[1:], "--dev", pkg]
+        elif py_mgr["venv_pip"]:
+            cmd_list = [*prefix, pkg]
+        else:
+            cmd_list = [_resolve_binary(prefix[0]), *prefix[1:], pkg] if prefix[0] != sys.executable else [*prefix, pkg]
+        label = f"{tool_name} {' '.join(cmd_list[1:])}"
     else:
         raise ValueError("Unsupported package manager; use 'npm' or 'pip'.")
 
