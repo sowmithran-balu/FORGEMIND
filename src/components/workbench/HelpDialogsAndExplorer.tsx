@@ -64,23 +64,23 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, runtimeIn
         if (e.target === e.currentTarget) onClose();
       }}
     >
-      <div className="w-full max-w-md rounded-lg border border-[#3C3C3C] bg-[#252526] p-5 text-[#E4E4E7] shadow-2xl">
-        <div className="flex items-start justify-between border-b border-[#323232] pb-3">
+      <div className="lg-glass-3 lg-overlay-enter w-full max-w-md rounded-[20px] p-5 text-[var(--text-1)] shadow-2xl">
+        <div className="flex items-start justify-between border-b border-[rgba(255,255,255,0.1)] pb-3">
           <div>
-            <h2 className="text-[15px] font-semibold text-white">{info.appName}</h2>
-            <p className="text-[11.5px] text-[#9CA3AF]">Local-First AI & Systems Development Environment</p>
+            <h2 className="text-[15px] font-bold tracking-[-0.015em] text-[var(--text-1)]">{info.appName}</h2>
+            <p className="text-[12px] text-[var(--text-2)]">Local-first AI &amp; systems development environment</p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-[#9CA3AF] hover:bg-[#33363E] hover:text-white"
+            className="rounded-full p-1.5 text-[var(--text-2)] transition-colors hover:bg-[rgba(255,255,255,0.1)] hover:text-[var(--text-1)]"
             aria-label="Close"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" strokeWidth={1.7} />
           </button>
         </div>
 
-        <pre className="mt-4 rounded border border-[#303238] bg-[#1A1B1F] p-3 font-mono text-[11.5px] leading-relaxed text-[#CCCCCC]">
+        <pre className="mt-4 rounded-[14px] border border-[rgba(255,255,255,0.08)] bg-[var(--bg-deep-panel)] p-3 font-mono text-[11.5px] leading-relaxed text-[var(--text-2)]">
           {summaryText}
         </pre>
 
@@ -88,15 +88,15 @@ export const AboutModal: React.FC<AboutModalProps> = ({ open, onClose, runtimeIn
           <button
             type="button"
             onClick={() => void handleCopy()}
-            className="inline-flex items-center gap-1.5 rounded border border-[#3C3C3C] bg-[#2C2F36] px-3 py-1.5 text-[12px] text-[#E4E4E7] hover:bg-[#383C45]"
+            className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.09)] px-3.5 py-1.5 text-[12px] font-medium text-[var(--text-1)] hover:bg-[rgba(255,255,255,0.14)]"
           >
-            {copied ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : <Copy className="h-3.5 w-3.5" />}
+            {copied ? <Check className="h-3.5 w-3.5 text-[var(--lime)]" strokeWidth={1.7} /> : <Copy className="h-3.5 w-3.5" strokeWidth={1.7} />}
             <span>{copied ? 'Copied' : 'Copy'}</span>
           </button>
           <button
             type="button"
             onClick={onClose}
-            className="rounded bg-[#0078D4] px-3.5 py-1.5 text-[12px] text-white hover:bg-[#1084DD]"
+            className="rounded-full bg-[var(--cobalt)] px-4 py-1.5 text-[12px] font-semibold text-white shadow-[var(--shadow-cobalt-glow)] hover:brightness-110"
           >
             OK
           </button>
@@ -132,52 +132,53 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ open, onClose, onS
   return (
     <div
       data-focus-zone="dialog"
-      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55"
+      className="fixed inset-0 z-[130] flex items-center justify-center bg-black/55 backdrop-blur-sm"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget) onClose();
       }}
     >
       <form
         onSubmit={submitLocal}
-        className="w-full max-w-lg rounded-lg border border-[#3C3C3C] bg-[#252526] p-5 text-[#E4E4E7] shadow-2xl"
+        className="lg-glass-3 lg-overlay-enter w-full max-w-lg rounded-[20px] p-5 text-[var(--text-1)] shadow-2xl"
       >
-        <div className="flex items-start justify-between border-b border-[#323232] pb-3">
+        <div className="flex items-start justify-between border-b border-[rgba(255,255,255,0.1)] pb-3">
           <div className="flex items-center gap-2">
-            <MessageSquarePlus className="h-4 w-4 text-[#60A5FA]" />
-            <h2 className="text-[14.5px] font-semibold text-white">Provide Feedback</h2>
+            <MessageSquarePlus className="h-4 w-4 text-[var(--cobalt-text)]" strokeWidth={1.7} />
+            <h2 className="text-[15px] font-bold tracking-[-0.015em] text-[var(--text-1)]">Provide feedback</h2>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-[#9CA3AF] hover:bg-[#33363E] hover:text-white"
+            aria-label="Close"
+            className="rounded-full p-1.5 text-[var(--text-2)] hover:bg-[rgba(255,255,255,0.1)] hover:text-[var(--text-1)]"
           >
-            <X className="h-4 w-4" />
+            <X className="h-4 w-4" strokeWidth={1.7} />
           </button>
         </div>
 
         <div className="mt-4 space-y-3">
-          <div className="flex gap-2">
+          <div className="inline-flex rounded-full bg-[rgba(255,255,255,0.07)] p-[3px]">
             <button
               type="button"
               onClick={() => setKind('bug')}
-              className={`rounded border px-3 py-1 text-[12px] ${
+              className={`rounded-full px-3.5 py-1 text-[12px] font-medium transition ${
                 kind === 'bug'
-                  ? 'border-[#0078D4] bg-[#04395E] text-white'
-                  : 'border-[#3C3C3C] bg-[#1E1F23] text-[#9CA3AF]'
+                  ? 'bg-[rgba(255,255,255,0.17)] text-[var(--text-1)] shadow-sm'
+                  : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
               }`}
             >
-              Bug Report
+              Bug report
             </button>
             <button
               type="button"
               onClick={() => setKind('feature')}
-              className={`rounded border px-3 py-1 text-[12px] ${
+              className={`rounded-full px-3.5 py-1 text-[12px] font-medium transition ${
                 kind === 'feature'
-                  ? 'border-[#0078D4] bg-[#04395E] text-white'
-                  : 'border-[#3C3C3C] bg-[#1E1F23] text-[#9CA3AF]'
+                  ? 'bg-[rgba(255,255,255,0.17)] text-[var(--text-1)] shadow-sm'
+                  : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
               }`}
             >
-              Feature Request
+              Feature request
             </button>
           </div>
 
@@ -187,7 +188,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ open, onClose, onS
             placeholder="Short summary..."
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            className="w-full rounded border border-[#3C3C3C] bg-[#18181A] px-3 py-1.5 text-[12.5px] text-white outline-none focus:border-[#0078D4]"
+            className="w-full rounded-full border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.06)] px-3.5 py-2 text-[12.5px] text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none focus:border-[var(--cobalt)]"
           />
 
           <textarea
@@ -195,7 +196,7 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ open, onClose, onS
             placeholder="Steps to reproduce or expected behavior (never paste API keys)..."
             value={details}
             onChange={(e) => setDetails(e.target.value)}
-            className="w-full rounded border border-[#3C3C3C] bg-[#18181A] px-3 py-2 text-[12.5px] text-white outline-none focus:border-[#0078D4]"
+            className="w-full rounded-[16px] border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.06)] px-3.5 py-2.5 text-[12.5px] text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none focus:border-[var(--cobalt)]"
           />
         </div>
 
@@ -205,25 +206,25 @@ export const FeedbackModal: React.FC<FeedbackModalProps> = ({ open, onClose, onS
             onClick={() => {
               void bridge.window?.openExternal?.('https://github.com/issues');
             }}
-            className="inline-flex items-center gap-1.5 text-[12px] text-[#60A5FA] hover:underline"
+            className="inline-flex items-center gap-1.5 text-[12px] text-[var(--cobalt-text)] hover:underline"
           >
-            <ExternalLink className="h-3.5 w-3.5" />
-            <span>Open External Issue Portal</span>
+            <ExternalLink className="h-3.5 w-3.5" strokeWidth={1.7} />
+            <span>Open external issue portal</span>
           </button>
 
           <div className="flex gap-2">
             <button
               type="button"
               onClick={onClose}
-              className="rounded border border-[#3C3C3C] px-3 py-1.5 text-[12px] text-[#CCCCCC] hover:bg-[#31343C]"
+              className="rounded-full border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.09)] px-3.5 py-1.5 text-[12px] font-medium text-[var(--text-1)] hover:bg-[rgba(255,255,255,0.14)]"
             >
               Cancel
             </button>
             <button
               type="submit"
-              className="rounded bg-[#0078D4] px-3.5 py-1.5 text-[12px] text-white hover:bg-[#1084DD]"
+              className="rounded-full bg-[var(--cobalt)] px-4 py-1.5 text-[12px] font-semibold text-white shadow-[var(--shadow-cobalt-glow)] hover:brightness-110"
             >
-              Save to Feedback Log
+              Save to feedback log
             </button>
           </div>
         </div>
@@ -262,15 +263,15 @@ export const ProcessExplorerView: React.FC<{ onClose?: () => void; standalone?: 
 
   return (
     <div
-      className={`flex flex-col bg-[#181818] text-[#E4E4E7] ${
-        standalone ? 'h-screen w-screen' : 'max-h-[75vh] w-full max-w-3xl rounded-lg border border-[#3C3C3C] shadow-2xl'
+      className={`lg-glass-3 flex flex-col text-[var(--text-1)] ${
+        standalone ? 'h-screen w-screen' : 'lg-overlay-enter max-h-[75vh] w-full max-w-3xl rounded-[20px] shadow-2xl'
       }`}
     >
-      <div className="flex items-center justify-between border-b border-[#2D2D30] bg-[#252526] px-4 py-2.5">
-        <div className="flex items-center gap-2">
-          <Cpu className="h-4 w-4 text-[#4EC9B0]" />
-          <span className="text-[13px] font-semibold text-white">Process Explorer</span>
-          <span className="rounded bg-[#181A1F] px-2 py-0.5 font-mono text-[10.5px] text-[#9CA3AF]">
+      <div className="flex items-center justify-between border-b border-[rgba(255,255,255,0.1)] px-5 py-3">
+        <div className="flex items-center gap-2.5">
+          <Cpu className="h-4 w-4 text-[var(--cobalt-text)]" strokeWidth={1.7} />
+          <span className="text-[15px] font-bold tracking-[-0.015em] text-[var(--text-1)]">Process explorer</span>
+          <span className="rounded-full border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.06)] px-2.5 py-0.5 font-mono text-[11px] text-[var(--text-2)]">
             {processes.length} processes
           </span>
         </div>
@@ -279,27 +280,29 @@ export const ProcessExplorerView: React.FC<{ onClose?: () => void; standalone?: 
             type="button"
             onClick={() => void refresh()}
             title="Refresh now"
-            className="rounded p-1 text-[#9CA3AF] hover:bg-[#33363E] hover:text-white"
+            aria-label="Refresh process list"
+            className="rounded-full p-1.5 text-[var(--text-2)] hover:bg-[rgba(255,255,255,0.1)] hover:text-[var(--text-1)]"
           >
-            <RefreshCw className="h-3.5 w-3.5" />
+            <RefreshCw className="h-3.5 w-3.5" strokeWidth={1.7} />
           </button>
           {onClose && (
             <button
               type="button"
               onClick={onClose}
-              className="rounded p-1 text-[#9CA3AF] hover:bg-[#33363E] hover:text-white"
+              aria-label="Close process explorer"
+              className="rounded-full p-1.5 text-[var(--text-2)] hover:bg-[rgba(255,255,255,0.1)] hover:text-[var(--text-1)]"
             >
-              <X className="h-4 w-4" />
+              <X className="h-4 w-4" strokeWidth={1.7} />
             </button>
           )}
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto p-3">
+      <div className="min-h-0 flex-1 overflow-y-auto p-4">
         <table className="w-full border-collapse text-left font-mono text-[11.5px]">
           <thead>
-            <tr className="border-b border-[#2D2D30] text-[10.5px] uppercase text-[#8B929E]">
-              <th className="py-1.5 pr-3">Process Name</th>
+            <tr className="border-b border-[rgba(255,255,255,0.1)] text-[12px] font-semibold text-[var(--text-2)]">
+              <th className="py-1.5 pr-3">Process name</th>
               <th className="py-1.5 pr-3">Type</th>
               <th className="py-1.5 pr-3">PID</th>
               <th className="py-1.5 pr-3">CPU %</th>
@@ -309,24 +312,24 @@ export const ProcessExplorerView: React.FC<{ onClose?: () => void; standalone?: 
           </thead>
           <tbody>
             {processes.map((proc) => (
-              <tr key={`${proc.type}-${proc.pid}`} className="border-b border-[#222429] hover:bg-[#22252D]">
-                <td className="py-1.5 pr-3 font-sans text-[12px] text-white">{proc.name}</td>
-                <td className="py-1.5 pr-3 text-[#9CDCFE]">{proc.type}</td>
-                <td className="py-1.5 pr-3 text-[#CCCCCC]">{proc.pid}</td>
-                <td className="py-1.5 pr-3 text-[#CCCCCC]">{proc.cpuPercent.toFixed(1)}%</td>
-                <td className="py-1.5 pr-3 text-[#CCCCCC]">{proc.memoryMB.toFixed(1)} MB</td>
-                <td className="py-1.5 text-right">
+              <tr key={`${proc.type}-${proc.pid}`} className="border-b border-[rgba(255,255,255,0.06)] hover:bg-[rgba(255,255,255,0.06)]">
+                <td className="py-2 pr-3 font-sans text-[12.5px] font-medium text-[var(--text-1)]">{proc.name}</td>
+                <td className="py-2 pr-3 text-[var(--cobalt-text)]">{proc.type}</td>
+                <td className="py-2 pr-3 text-[var(--text-2)]">{proc.pid}</td>
+                <td className="py-2 pr-3 text-[var(--text-2)]">{proc.cpuPercent.toFixed(1)}%</td>
+                <td className="py-2 pr-3 text-[var(--text-2)]">{proc.memoryMB.toFixed(1)} MB</td>
+                <td className="py-2 text-right">
                   {proc.killable ? (
                     <button
                       type="button"
                       onClick={() => void handleKill(proc.pid)}
-                      className="inline-flex items-center gap-1 rounded border border-rose-700/60 bg-rose-950/50 px-2 py-0.5 text-[10.5px] text-rose-300 hover:bg-rose-900/60"
+                      className="inline-flex items-center gap-1 rounded-full border border-[rgba(255,255,255,0.14)] bg-[rgba(255,255,255,0.08)] px-2.5 py-0.5 text-[11px] text-[var(--text-1)] hover:bg-[rgba(255,255,255,0.15)]"
                     >
-                      <Skull className="h-3 w-3" />
+                      <Skull className="h-3 w-3" strokeWidth={1.7} />
                       <span>Kill process</span>
                     </button>
                   ) : (
-                    <span className="text-[10.5px] text-[#6B7280]">protected</span>
+                    <span className="text-[11px] text-[var(--text-3)]">protected</span>
                   )}
                 </td>
               </tr>

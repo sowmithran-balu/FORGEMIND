@@ -2,10 +2,15 @@ import React, { useState } from 'react';
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
+  Braces,
   ChevronRight,
+  CircleDot,
+  Eye,
+  Layers,
   Play,
   Plus,
   RotateCw,
+  Search,
   Settings,
   Square,
   StepForward,
@@ -24,17 +29,18 @@ export const FloatingDebugToolbar: React.FC<FloatingDebugToolbarProps> = ({ snap
   return (
     <div
       data-testid="floating-debug-toolbar"
-      className="fixed top-10 left-1/2 z-[95] flex -translate-x-1/2 items-center gap-0.5 rounded-[6px] border border-[#3C3C3C] bg-[#252526]/95 px-2 py-1 shadow-[0_8px_24px_rgba(0,0,0,0.6)] backdrop-blur"
+      className="lg-glass-3 lg-overlay-enter fixed top-14 left-1/2 z-[95] flex -translate-x-1/2 items-center gap-1 rounded-full px-3 py-1.5"
     >
-      <span className="mr-1.5 rounded bg-[#181A1F] px-1.5 py-0.5 font-mono text-[10px] text-[#9CDCFE]">
-        {snapshot.paused ? 'PAUSED' : snapshot.noDebug ? 'RUNNING' : 'DEBUGGING'}
+      <span className="mr-1.5 rounded-full bg-[var(--lime-soft)] border border-[var(--lime-border)] px-2.5 py-0.5 font-mono text-[11px] font-medium text-[var(--lime)]">
+        {snapshot.paused ? 'Paused' : snapshot.noDebug ? 'Running' : 'Debugging'}
       </span>
       <button
         type="button"
         disabled={!snapshot.paused}
         onClick={() => onAction('run.continue')}
+        aria-label="Continue debugging"
         title="Continue (F5)"
-        className="rounded p-1 text-emerald-400 hover:bg-[#33363E] disabled:opacity-35"
+        className="rounded-full p-1.5 text-[var(--lime)] hover:bg-[var(--surface-hover)] disabled:opacity-35"
       >
         <Play className="h-3.5 w-3.5" />
       </button>
@@ -42,8 +48,9 @@ export const FloatingDebugToolbar: React.FC<FloatingDebugToolbarProps> = ({ snap
         type="button"
         disabled={!snapshot.paused}
         onClick={() => onAction('run.stepOver')}
-        title="Step Over (F10)"
-        className="rounded p-1 text-[#60A5FA] hover:bg-[#33363E] disabled:opacity-35"
+        aria-label="Step over"
+        title="Step over (F10)"
+        className="rounded-full p-1.5 text-[var(--cobalt-text)] hover:bg-[var(--surface-hover)] disabled:opacity-35"
       >
         <StepForward className="h-3.5 w-3.5" />
       </button>
@@ -51,8 +58,9 @@ export const FloatingDebugToolbar: React.FC<FloatingDebugToolbarProps> = ({ snap
         type="button"
         disabled={!snapshot.paused}
         onClick={() => onAction('run.stepInto')}
-        title="Step Into (F11)"
-        className="rounded p-1 text-[#60A5FA] hover:bg-[#33363E] disabled:opacity-35"
+        aria-label="Step into"
+        title="Step into (F11)"
+        className="rounded-full p-1.5 text-[var(--cobalt-text)] hover:bg-[var(--surface-hover)] disabled:opacity-35"
       >
         <ArrowDownToLine className="h-3.5 w-3.5" />
       </button>
@@ -60,24 +68,27 @@ export const FloatingDebugToolbar: React.FC<FloatingDebugToolbarProps> = ({ snap
         type="button"
         disabled={!snapshot.paused}
         onClick={() => onAction('run.stepOut')}
-        title="Step Out (Shift+F11)"
-        className="rounded p-1 text-[#60A5FA] hover:bg-[#33363E] disabled:opacity-35"
+        aria-label="Step out"
+        title="Step out (Shift+F11)"
+        className="rounded-full p-1.5 text-[var(--cobalt-text)] hover:bg-[var(--surface-hover)] disabled:opacity-35"
       >
         <ArrowUpFromLine className="h-3.5 w-3.5" />
       </button>
       <button
         type="button"
         onClick={() => onAction('run.restartDebugging')}
+        aria-label="Restart debugging"
         title="Restart (Ctrl+Shift+F5)"
-        className="rounded p-1 text-amber-300 hover:bg-[#33363E]"
+        className="rounded-full p-1.5 text-[var(--text-1)] hover:bg-[var(--surface-hover)]"
       >
         <RotateCw className="h-3.5 w-3.5" />
       </button>
       <button
         type="button"
         onClick={() => onAction('run.stopDebugging')}
+        aria-label="Stop debugging"
         title="Stop (Shift+F5)"
-        className="rounded p-1 text-rose-400 hover:bg-[#33363E]"
+        className="rounded-full p-1.5 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
       >
         <Square className="h-3.5 w-3.5" />
       </button>
@@ -112,56 +123,61 @@ export const RunDebugSidebar: React.FC<RunDebugSidebarProps> = ({
   };
 
   return (
-    <div className="flex h-full flex-col bg-[#1E1E1E] text-[12px] text-[#CCCCCC]">
-      <div className="flex items-center justify-between border-b border-[#2B2B2B] px-3 py-2">
-        <span className="text-[11px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
-          Run and Debug
-        </span>
-        <div className="flex items-center gap-1">
+    <div className="flex h-full flex-col text-[12.5px] text-[var(--text-1)]">
+      <div className="flex items-center justify-between px-3 py-2">
+        <span className="lg-section-label">Run and debug</span>
+        <div className="flex items-center gap-1.5">
           <button
             type="button"
-            title="Start Debugging (F5)"
+            title="Start debugging (F5)"
             onClick={() => onRunCommand('run.startDebugging')}
-            className="rounded bg-[#0E639C] px-2 py-0.5 text-[11px] text-white hover:bg-[#1177BB]"
+            className="lg-btn-lime inline-flex items-center gap-1 px-3 py-1 text-[11.5px]"
           >
-            Run
+            <Play className="h-3 w-3" />
+            <span>Run</span>
           </button>
           <button
             type="button"
-            title={snapshot.hasLaunchJson ? 'Open launch.json' : 'Add Configuration'}
+            aria-label={snapshot.hasLaunchJson ? 'Open launch.json' : 'Add debug configuration'}
+            title={snapshot.hasLaunchJson ? 'Open launch.json' : 'Add configuration'}
             onClick={() =>
               onRunCommand(snapshot.hasLaunchJson ? 'run.openConfigurations' : 'run.addConfiguration')
             }
-            className="rounded p-1 text-[#9CA3AF] hover:bg-[#2A2D34] hover:text-white"
+            className="rounded-full p-1.5 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
           >
             <Settings className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-y-auto divide-y divide-[#2A2B2E]">
-        {/* VARIABLES */}
-        <section className="p-2.5">
-          <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#8B929E]">
-            Variables
+      <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto px-2.5 pb-3">
+        {/* Variables */}
+        <section className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3">
+          <div className="mb-2 flex items-center gap-2.5">
+            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] bg-[var(--cobalt)] text-[var(--on-cobalt)]">
+              <Braces className="h-4 w-4" />
+            </span>
+            <span className="text-[13px] font-semibold text-[var(--text-1)]">Variables</span>
           </div>
           {!snapshot.paused || snapshot.scopes.length === 0 ? (
-            <div className="text-[11.5px] text-[#6B7280]">
-              {snapshot.active ? 'Running (pause at a breakpoint to inspect variables).' : 'Not paused.'}
+            <div className="text-[12px] text-[var(--text-3)]">
+              {snapshot.active
+                ? 'Running (pause at a breakpoint to inspect variables).'
+                : 'Not paused.'}
             </div>
           ) : (
             <div className="space-y-2">
               {snapshot.scopes.map((scope) => (
                 <div key={scope.scopeName}>
-                  <div className="flex items-center gap-1 text-[11px] font-medium text-[#9CDCFE]">
+                  <div className="flex items-center gap-1 text-[11.5px] font-medium text-[var(--cobalt-text)]">
                     <ChevronRight className="h-3 w-3 rotate-90" />
                     <span>{scope.scopeName}</span>
                   </div>
-                  <div className="mt-1 space-y-0.5 pl-3 font-mono text-[11px]">
+                  <div className="mt-1 space-y-0.5 pl-3 font-mono text-[11.5px]">
                     {scope.variables.map((v) => (
                       <div key={`${scope.scopeName}-${v.name}`} className="flex items-baseline gap-1.5 truncate">
-                        <span className="text-[#C586C0]">{v.name}:</span>
-                        <span className="truncate text-[#CE9178]">{v.value}</span>
+                        <span className="text-[var(--cobalt-text)]">{v.name}:</span>
+                        <span className="truncate text-[var(--text-1)]">{v.value}</span>
                       </div>
                     ))}
                   </div>
@@ -171,42 +187,50 @@ export const RunDebugSidebar: React.FC<RunDebugSidebarProps> = ({
           )}
         </section>
 
-        {/* WATCH */}
-        <section className="p-2.5">
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#8B929E]">
-              Watch
+        {/* Watch */}
+        <section className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3">
+          <div className="mb-2 flex items-center gap-2.5">
+            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] bg-[var(--cobalt-text)] text-[var(--on-lime)]">
+              <Eye className="h-4 w-4" />
             </span>
+            <span className="text-[13px] font-semibold text-[var(--text-1)]">Watch</span>
           </div>
-          <form onSubmit={addWatch} className="mb-2 flex gap-1">
-            <input
-              type="text"
-              value={watchInput}
-              onChange={(e) => setWatchInput(e.target.value)}
-              placeholder="Expression to watch..."
-              className="min-w-0 flex-1 rounded border border-[#32343A] bg-[#16171A] px-2 py-0.5 text-[11px] text-white outline-none focus:border-[#0078D4]"
-            />
+          <form onSubmit={addWatch} className="mb-2 flex items-center gap-1.5">
+            <div className="relative min-w-0 flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-[var(--text-3)]" />
+              <input
+                type="text"
+                value={watchInput}
+                onChange={(e) => setWatchInput(e.target.value)}
+                placeholder="Expression to watch..."
+                className="w-full rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] py-1 pr-3 pl-8 text-[12px] text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none focus:border-[var(--cobalt-text)]"
+              />
+            </div>
             <button
               type="submit"
-              title="Add Watch Expression"
-              className="rounded border border-[#32343A] px-1.5 text-[#9CA3AF] hover:bg-[#2A2D34] hover:text-white"
+              aria-label="Add watch expression"
+              title="Add watch expression"
+              className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--cobalt)] text-[var(--on-cobalt)] shadow-[var(--cobalt-glow)] transition-transform hover:scale-105"
             >
               <Plus className="h-3.5 w-3.5" />
             </button>
           </form>
           {snapshot.watches.length > 0 && (
-            <div className="space-y-1 font-mono text-[11px]">
+            <div className="space-y-1 font-mono text-[11.5px]">
               {snapshot.watches.map((w) => (
-                <div key={w.id} className="flex items-center justify-between gap-1 rounded px-1 py-0.5 hover:bg-[#25272E]">
+                <div
+                  key={w.id}
+                  className="flex items-center justify-between gap-1 rounded-full px-2 py-1 hover:bg-[var(--surface-hover)]"
+                >
                   <button
                     type="button"
                     onClick={() => onEvaluateWatch(w.id, w.expression)}
                     className="min-w-0 flex-1 truncate text-left"
                     title="Click to evaluate"
                   >
-                    <span className="text-[#9CDCFE]">{w.expression}</span>
+                    <span className="text-[var(--cobalt-text)]">{w.expression}</span>
                     {w.value !== undefined && (
-                      <span className={w.isError ? ' text-rose-400' : ' text-[#CE9178]'}>
+                      <span className={w.isError ? 'text-[var(--lime)]' : 'text-[var(--text-1)]'}>
                         {' = '}
                         {w.value}
                       </span>
@@ -214,8 +238,9 @@ export const RunDebugSidebar: React.FC<RunDebugSidebarProps> = ({
                   </button>
                   <button
                     type="button"
+                    aria-label={`Remove watch ${w.expression}`}
                     onClick={() => debugService.removeWatch(w.id)}
-                    className="text-[#6B7280] hover:text-rose-400"
+                    className="rounded-full p-0.5 text-[var(--text-3)] hover:text-[var(--text-1)]"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>
@@ -225,15 +250,18 @@ export const RunDebugSidebar: React.FC<RunDebugSidebarProps> = ({
           )}
         </section>
 
-        {/* CALL STACK */}
-        <section className="p-2.5">
-          <div className="mb-1.5 text-[10.5px] font-semibold uppercase tracking-wider text-[#8B929E]">
-            Call Stack
+        {/* Call stack */}
+        <section className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3">
+          <div className="mb-2 flex items-center gap-2.5">
+            <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] bg-[var(--cobalt)] text-[var(--on-cobalt)]">
+              <Layers className="h-4 w-4" />
+            </span>
+            <span className="text-[13px] font-semibold text-[var(--text-1)]">Call stack</span>
           </div>
           {snapshot.callFrames.length === 0 ? (
-            <div className="text-[11.5px] text-[#6B7280]">No active call stack.</div>
+            <div className="text-[12px] text-[var(--text-3)]">No active call stack.</div>
           ) : (
-            <div className="space-y-0.5">
+            <div className="space-y-1">
               {snapshot.callFrames.map((f) => (
                 <button
                   key={f.id}
@@ -242,14 +270,14 @@ export const RunDebugSidebar: React.FC<RunDebugSidebarProps> = ({
                     onSelectFrame(f.id);
                     if (f.filePath) onOpenBreakpointLocation(f.filePath, f.line, f.column);
                   }}
-                  className={`flex w-full items-center justify-between gap-2 rounded px-1.5 py-1 text-left text-[11px] ${
+                  className={`flex w-full items-center justify-between gap-2 rounded-full px-2.5 py-1 text-left text-[11.5px] transition-colors ${
                     f.id === snapshot.activeFrameIndex
-                      ? 'bg-[#04395E] text-white'
-                      : 'text-[#CCCCCC] hover:bg-[#25272E]'
+                      ? 'bg-[var(--cobalt-soft)] text-[var(--cobalt-text)]'
+                      : 'text-[var(--text-1)] hover:bg-[var(--surface-hover)]'
                   }`}
                 >
                   <span className="truncate font-mono">{f.name}</span>
-                  <span className="shrink-0 text-[10px] opacity-75">
+                  <span className="shrink-0 text-[10.5px] text-[var(--text-3)]">
                     {f.filePath.split(/[/\\]/).pop()}:{f.line}
                   </span>
                 </button>
@@ -258,25 +286,31 @@ export const RunDebugSidebar: React.FC<RunDebugSidebarProps> = ({
           )}
         </section>
 
-        {/* BREAKPOINTS */}
-        <section className="p-2.5">
-          <div className="mb-1.5 flex items-center justify-between">
-            <span className="text-[10.5px] font-semibold uppercase tracking-wider text-[#8B929E]">
-              Breakpoints ({snapshot.breakpoints.length})
-            </span>
+        {/* Breakpoints */}
+        <section className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3">
+          <div className="mb-2 flex items-center justify-between">
+            <div className="flex items-center gap-2.5">
+              <span className="flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-[10px] bg-[var(--lime)] text-[var(--on-lime)]">
+                <CircleDot className="h-4 w-4" />
+              </span>
+              <span className="text-[13px] font-semibold text-[var(--text-1)]">
+                Breakpoints ({snapshot.breakpoints.length})
+              </span>
+            </div>
             {snapshot.breakpoints.length > 0 && (
               <button
                 type="button"
-                title="Remove All Breakpoints"
+                aria-label="Remove all breakpoints"
+                title="Remove all breakpoints"
                 onClick={() => onRunCommand('run.removeAllBreakpoints')}
-                className="text-[#8B929E] hover:text-rose-400"
+                className="rounded-full p-1 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
               >
-                <Trash2 className="h-3 w-3" />
+                <Trash2 className="h-3.5 w-3.5" />
               </button>
             )}
           </div>
           {snapshot.breakpoints.length === 0 ? (
-            <div className="text-[11.5px] text-[#6B7280]">
+            <div className="text-[12px] text-[var(--text-3)]">
               Click the editor gutter or press F9 to add a breakpoint.
             </div>
           ) : (
@@ -284,7 +318,7 @@ export const RunDebugSidebar: React.FC<RunDebugSidebarProps> = ({
               {snapshot.breakpoints.map((bp) => (
                 <div
                   key={bp.id}
-                  className="flex items-center gap-1.5 rounded px-1 py-0.5 hover:bg-[#25272E]"
+                  className="flex items-center gap-2 rounded-full px-2 py-1 hover:bg-[var(--surface-hover)]"
                 >
                   <input
                     type="checkbox"
@@ -293,7 +327,8 @@ export const RunDebugSidebar: React.FC<RunDebugSidebarProps> = ({
                       debugService.toggleBreakpointEnabled(bp.id);
                       onSyncBreakpoints();
                     }}
-                    className="h-3 w-3 accent-[#0078D4]"
+                    aria-label={`Toggle breakpoint ${bp.relativePath} line ${bp.line}`}
+                    className="h-3.5 w-3.5 accent-[var(--cobalt)]"
                   />
                   <button
                     type="button"
@@ -302,35 +337,36 @@ export const RunDebugSidebar: React.FC<RunDebugSidebarProps> = ({
                         onOpenBreakpointLocation(bp.filePath, bp.line, bp.column);
                       }
                     }}
-                    className="min-w-0 flex-1 truncate text-left text-[11px]"
+                    className="min-w-0 flex-1 truncate text-left text-[11.5px]"
                   >
-                    <span className="text-[#E4E4E7]">
+                    <span className="text-[var(--text-1)]">
                       {bp.kind === 'function' ? `fn ${bp.functionName}` : bp.relativePath}
                     </span>
                     {bp.kind !== 'function' && (
-                      <span className="ml-1 font-mono text-[10px] text-[#9CA3AF]">
+                      <span className="ml-1 font-mono text-[10.5px] text-[var(--text-2)]">
                         :{bp.line}
                         {bp.column ? `:${bp.column}` : ''}
                       </span>
                     )}
                     {bp.condition && (
-                      <span className="ml-1 font-mono text-[10px] text-amber-300">
+                      <span className="ml-1 font-mono text-[10.5px] text-[var(--cobalt-text)]">
                         [{bp.condition}]
                       </span>
                     )}
                     {bp.logMessage && (
-                      <span className="ml-1 font-mono text-[10px] text-[#4EC9B0]">
+                      <span className="ml-1 font-mono text-[10.5px] text-[var(--lime)]">
                         log({bp.logMessage})
                       </span>
                     )}
                   </button>
                   <button
                     type="button"
+                    aria-label={`Remove breakpoint ${bp.relativePath}`}
                     onClick={() => {
                       debugService.removeBreakpoint(bp.id);
                       onSyncBreakpoints();
                     }}
-                    className="text-[#6B7280] hover:text-rose-400"
+                    className="rounded-full p-0.5 text-[var(--text-3)] hover:text-[var(--text-1)]"
                   >
                     <Trash2 className="h-3 w-3" />
                   </button>

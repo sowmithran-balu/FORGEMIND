@@ -30,6 +30,7 @@ interface TopCommandBarProps {
   registry?: CommandRegistry;
   executor?: CommandExecutor;
   getContext?: () => CommandExecutionContext;
+  onFpsSample?: (fps: number) => void;
   onToggleExplorer: () => void;
   onToggleTerminal: () => void;
   onToggleAssistant: () => void;
@@ -52,6 +53,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
   registry,
   executor,
   getContext,
+  onFpsSample,
   onToggleExplorer,
   onToggleTerminal,
   onToggleAssistant,
@@ -62,6 +64,7 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
 }) => {
   const [isMaximized, setIsMaximized] = useState(false);
   const [fps, setFps] = useState<number>(60);
+  const isMac = typeof window !== 'undefined' && window.forgemind?.platform === 'darwin';
 
   useEffect(() => {
     if (!window.forgemind) return;
@@ -77,7 +80,9 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
     const tick = (now: number) => {
       frames += 1;
       if (now - last >= 1000) {
-        setFps(Math.round((frames * 1000) / (now - last)));
+        const measured = Math.round((frames * 1000) / (now - last));
+        setFps(measured);
+        onFpsSample?.(measured);
         frames = 0;
         last = now;
       }
@@ -86,19 +91,45 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
 
     rafId = requestAnimationFrame(tick);
     return () => cancelAnimationFrame(rafId);
-  }, []);
+  }, [onFpsSample]);
 
   const titleLabel = activeTab
-    ? `${workspaceName} — Antigravity IDE — ${activeTab.name}`
+    ? `${workspaceName} — ${activeTab.name}`
     : `${workspaceName} — Antigravity IDE`;
 
   return (
-    <header className="fm-drag relative z-40 flex h-8 shrink-0 items-center justify-between border-b border-[#2B2B2B] bg-[#181818] px-2 text-[12px] text-[#CCCCCC] select-none">
-      {/* Left: Mark + Central IDE Menu Bar */}
-      <div className="fm-no-drag flex items-center gap-0.5">
+    <header className="fm-drag lg-glass-1 relative z-40 flex h-10 shrink-0 items-center justify-between rounded-[999px] px-3 text-[13px] text-[var(--text-1)] select-none">
+      {/* Left: macOS Traffic Lights (darwin only) + Mark + Pill Menu Bar */}
+      <div className="fm-no-drag flex items-center gap-1">
+        {isMac && (
+          <div className="mr-2 flex items-center gap-2 pl-1">
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close window"
+              title="Close"
+              className="h-3 w-3 rounded-full bg-[var(--traffic-red)] transition-opacity hover:opacity-85"
+            />
+            <button
+              type="button"
+              onClick={onMinimize}
+              aria-label="Minimize window"
+              title="Minimize"
+              className="h-3 w-3 rounded-full bg-[var(--traffic-yellow)] transition-opacity hover:opacity-85"
+            />
+            <button
+              type="button"
+              onClick={onMaximize}
+              aria-label={isMaximized ? 'Restore window' : 'Maximize window'}
+              title={isMaximized ? 'Restore' : 'Zoom'}
+              className="h-3 w-3 rounded-full bg-[var(--traffic-green)] transition-opacity hover:opacity-85"
+            />
+          </div>
+        )}
+
         <div
-          className="mr-1 flex items-center pl-1"
-          title="FORGEMIND — BUILD. CHALLENGE. LEARN. EVOLVE."
+          className="mr-1.5 flex h-7 w-7 items-center justify-center rounded-full bg-[var(--surface-tile)]"
+          title="FORGEMIND"
         >
           <ForgeLogoMark size={15} />
         </div>
@@ -113,38 +144,40 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
         )}
       </div>
 
-      {/* Center: Project Title */}
+      {/* Center: Project Title Pill */}
       <div className="fm-no-drag mx-3 flex min-w-0 flex-1 justify-center">
         <button
           type="button"
           onClick={onOpenCommandPalette}
           title="Open Command Palette (Ctrl+Shift+P)"
-          className="truncate rounded px-3 py-0.5 text-[12px] text-[#B4B8C0] hover:bg-[#23252C] hover:text-[#E4E4E7]"
+          aria-label="Open Command Palette"
+          className="max-w-md truncate rounded-full px-3.5 py-1 text-[13px] font-medium text-[var(--text-2)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
         >
           {titleLabel}
         </button>
       </div>
 
-      {/* Right: Quiet System Telemetry + Layout Toggles + Window Controls */}
+      {/* Right: Quiet Telemetry + Layout Pills + Windows/Linux Controls */}
       <div className="fm-no-drag flex items-center gap-2">
         <div
           title="Local renderer telemetry (GPU sensor N/A without native driver)"
-          className="hidden items-center gap-2 font-mono text-[10.5px] text-[#7D838D] xl:flex"
+          className="hidden items-center gap-2 font-mono text-[11px] text-[var(--text-2)] xl:flex"
         >
           <span>FPS {fps}</span>
           <span>GPU N/A</span>
-          <span>TEMP N/A</span>
           <span>CPU N/A</span>
-          <span>LAT N/A</span>
         </div>
 
-        <div className="flex items-center gap-0.5 pl-1">
+        <div className="flex items-center gap-1 rounded-full bg-[var(--surface-subtle)] p-0.5">
           <button
             type="button"
             onClick={onToggleExplorer}
-            title="Toggle Explorer Sidebar (Ctrl+B)"
-            className={`rounded p-1 hover:bg-[#2A2D34] ${
-              showExplorer ? 'text-[#D4D4D8]' : 'text-[#6B7280]'
+            aria-label="Toggle Explorer sidebar"
+            title="Toggle Explorer sidebar (Ctrl+B)"
+            className={`rounded-full p-1.5 transition-colors ${
+              showExplorer
+                ? 'bg-[var(--cobalt-soft)] text-[var(--cobalt-text)]'
+                : 'text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]'
             }`}
           >
             <PanelLeft className="h-3.5 w-3.5" />
@@ -152,9 +185,12 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
           <button
             type="button"
             onClick={onToggleTerminal}
-            title="Toggle Terminal Panel (Ctrl+`)"
-            className={`rounded p-1 hover:bg-[#2A2D34] ${
-              showTerminal ? 'text-[#D4D4D8]' : 'text-[#6B7280]'
+            aria-label="Toggle Terminal panel"
+            title="Toggle Terminal panel (Ctrl+`)"
+            className={`rounded-full p-1.5 transition-colors ${
+              showTerminal
+                ? 'bg-[var(--cobalt-soft)] text-[var(--cobalt-text)]'
+                : 'text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]'
             }`}
           >
             <PanelBottom className="h-3.5 w-3.5" />
@@ -162,41 +198,49 @@ export const TopCommandBar: React.FC<TopCommandBarProps> = ({
           <button
             type="button"
             onClick={onToggleAssistant}
-            title="Toggle Forgemind Engine Panel (Ctrl+Shift+A)"
-            className={`rounded p-1 hover:bg-[#2A2D34] ${
-              showAssistant ? 'text-[#D4D4D8]' : 'text-[#6B7280]'
+            aria-label="Toggle Agent panel"
+            title="Toggle Forgemind Engine panel (Ctrl+Shift+A)"
+            className={`rounded-full p-1.5 transition-colors ${
+              showAssistant
+                ? 'bg-[var(--cobalt-soft)] text-[var(--cobalt-text)]'
+                : 'text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]'
             }`}
           >
             <PanelRight className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        <div className="ml-1 flex items-center">
-          <button
-            type="button"
-            onClick={onMinimize}
-            title="Minimize"
-            className="px-2 py-1.5 text-[#8A8F98] hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
-          >
-            <Minus className="h-3.5 w-3.5" />
-          </button>
-          <button
-            type="button"
-            onClick={onMaximize}
-            title={isMaximized ? 'Restore' : 'Maximize'}
-            className="px-2 py-1.5 text-[#8A8F98] hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
-          >
-            <Square className="h-3 w-3" />
-          </button>
-          <button
-            type="button"
-            onClick={onClose}
-            title="Close"
-            className="px-2 py-1.5 text-[#8A8F98] hover:bg-[#E81123] hover:text-white"
-          >
-            <X className="h-3.5 w-3.5" />
-          </button>
-        </div>
+        {!isMac && (
+          <div className="ml-0.5 flex items-center gap-1">
+            <button
+              type="button"
+              onClick={onMinimize}
+              aria-label="Minimize window"
+              title="Minimize"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-2)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+            >
+              <Minus className="h-3.5 w-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={onMaximize}
+              aria-label={isMaximized ? 'Restore window' : 'Maximize window'}
+              title={isMaximized ? 'Restore' : 'Maximize'}
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-2)] transition-colors hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+            >
+              <Square className="h-3 w-3" />
+            </button>
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close window"
+              title="Close"
+              className="flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-2)] transition-colors hover:bg-[var(--surface-segment-active)] hover:text-[var(--text-1)]"
+            >
+              <X className="h-3.5 w-3.5" />
+            </button>
+          </div>
+        )}
       </div>
     </header>
   );

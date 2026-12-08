@@ -98,35 +98,36 @@ export const TruthEngineSection: React.FC<TruthEngineSectionProps> = ({
   };
 
   return (
-    <div className="flex h-full flex-col bg-[#1F1F1F]">
+    <div className="flex h-full flex-col overflow-hidden rounded-[20px]">
       <SectionHeader
-        title="Engineering Truth Engine"
+        title="Engineering truth engine"
         subtitle="Execute real deterministic workspace checks with exit-code & output receipts."
         maturity="live"
       />
 
-      <div className="flex-1 overflow-y-auto p-5 space-y-4">
+      <div className="flex-1 space-y-3 overflow-y-auto p-3">
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
           {availableChecks.map((spec) => {
             const isRunning = runningId === spec.id;
             return (
               <SurfaceCard
+                glass
                 key={spec.id}
                 title={spec.label}
                 badge={<MaturityBadge level="live" compact />}
               >
-                <p className="text-xs text-[#868686]">{spec.description}</p>
+                <p className="text-xs text-[var(--text-2)]">{spec.description}</p>
                 <div className="mt-3 flex items-center justify-between gap-2">
-                  <code className="rounded bg-[#141416] px-2 py-1 font-mono text-[11px] text-[#CCCCCC]">
+                  <code className="rounded-full border border-[var(--glass-border-subtle)] bg-[var(--bg-deep)] px-3 py-1 font-mono text-[11px] text-[var(--text-1)]">
                     {spec.command} {spec.args.join(' ')}
                   </code>
                   <button
                     type="button"
                     disabled={Boolean(runningId)}
                     onClick={() => runCheck(spec)}
-                    className="inline-flex items-center gap-1.5 rounded border border-[#2B2B2B] bg-[#202022] px-3 py-1.5 text-xs font-medium text-[#CCCCCC] hover:border-[#0078D4] hover:bg-[#2A2D2E] disabled:opacity-45"
+                    className="lg-btn-cobalt inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs disabled:opacity-45"
                   >
-                    <Play className="h-3 w-3 text-[#89D185]" />
+                    <Play className="h-3 w-3" />
                     {isRunning ? 'Running...' : 'Verify'}
                   </button>
                 </div>
@@ -137,45 +138,46 @@ export const TruthEngineSection: React.FC<TruthEngineSectionProps> = ({
 
         {/* Verification Receipts */}
         <SurfaceCard
-          title={`Verification Receipts (${results.length})`}
-          badge={<ShieldCheck className="h-4 w-4 text-emerald-400" />}
+          glass
+          title={`Verification receipts (${results.length})`}
+          badge={<ShieldCheck className="h-4 w-4 text-[var(--lime)]" />}
         >
           {results.length === 0 ? (
-            <div className="py-6 text-center text-xs text-[#6E7681]">
+            <div className="py-6 text-center text-xs text-[var(--text-3)]">
               Run any verification check above to generate an immutable execution receipt.
             </div>
           ) : (
-            <div className="space-y-3">
+            <div className="space-y-2.5">
               {results.map((r) => (
                 <div
                   key={r.id}
-                  className="rounded border border-[#2B2B2B] bg-[#141416] p-3 text-xs"
+                  className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3.5 text-xs"
                 >
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       {r.ok ? (
-                        <CheckCircle2 className="h-4 w-4 text-emerald-400" />
+                        <CheckCircle2 className="h-4 w-4 text-[var(--lime)]" />
                       ) : (
-                        <XCircle className="h-4 w-4 text-rose-400" />
+                        <XCircle className="h-4 w-4 text-[var(--cobalt-text)]" />
                       )}
-                      <span className="font-semibold text-[#E5E5E5]">{r.label}</span>
-                      <code className="font-mono text-[10px] text-[#868686]">
+                      <span className="font-semibold text-[var(--text-1)]">{r.label}</span>
+                      <code className="font-mono text-[10.5px] text-[var(--text-2)]">
                         {r.command} {r.args.join(' ')}
                       </code>
                     </div>
-                    <div className="flex items-center gap-3 font-mono text-[10px] text-[#868686]">
+                    <div className="flex items-center gap-3 font-mono text-[10.5px] text-[var(--text-2)]">
                       <span className="flex items-center gap-1">
                         <Clock className="h-3 w-3" />
                         {r.durationMs}ms
                       </span>
-                      <span className={r.ok ? 'text-emerald-400' : 'text-rose-400'}>
+                      <span className={r.ok ? 'text-[var(--lime)]' : 'text-[var(--cobalt-text)]'}>
                         exit {r.exitCode}
                       </span>
                       <span>{r.ranAt}</span>
                     </div>
                   </div>
                   {(r.stdout || r.stderr) && (
-                    <pre className="mt-2 max-h-48 overflow-auto rounded border border-[#2B2B2B] bg-[#181818] p-2.5 font-mono text-[11px] text-[#CCCCCC]">
+                    <pre className="mt-2.5 max-h-48 overflow-auto rounded-[14px] border border-[var(--glass-border-subtle)] bg-[var(--bg-deep)] p-3 font-mono text-[11px] text-[var(--text-1)]">
                       {[r.stdout, r.stderr].filter(Boolean).join('\n')}
                     </pre>
                   )}

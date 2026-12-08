@@ -1,0 +1,202 @@
+/* ==========================================================================
+   FORGEMIND Liquid Glass Design Tokens
+   Palette: Midnight Black (#030407), Electric Cobalt (#1558C9 / #78A9F2),
+            Acid Lime (#D4FF24 / #A9CC1C), Neutral White Opacity Steps.
+   ========================================================================== */
+
+:root {
+  color-scheme: dark;
+
+  /* Core Palette (exact hex values defined once here) */
+  --bg-deep: #030407;
+  --cobalt: #1558C9;
+  --cobalt-text: #78A9F2;
+  --lime: #D4FF24;
+  --lime-dim: #A9CC1C;
+  --on-lime: #030407;
+  --on-cobalt: #FFFFFF;
+
+  /* Text opacity hierarchy (minimum 0.56 for WCAG AA legibility) */
+  --text-1: rgba(255, 255, 255, 0.92);
+  --text-2: rgba(255, 255, 255, 0.64);
+  --text-3: rgba(255, 255, 255, 0.56);
+
+  /* macOS title bar traffic lights ONLY */
+  --traffic-red: #ff5f57;
+  --traffic-yellow: #febc2e;
+  --traffic-green: #28c840;
+
+  /* Live settings multipliers (scaled from Appearance settings & adaptive FPS) */
+  --glass-alpha-scale: 1;
+  --glass-blur-scale: 1;
+
+  /* Translucent interaction layers */
+  --surface-subtle: rgba(255, 255, 255, 0.055);
+  --surface-tile: rgba(255, 255, 255, 0.06);
+  --surface-segment: rgba(255, 255, 255, 0.07);
+  --surface-secondary: rgba(255, 255, 255, 0.09);
+  --surface-hover: rgba(255, 255, 255, 0.11);
+  --surface-tab-active: rgba(255, 255, 255, 0.12);
+  --surface-segment-active: rgba(255, 255, 255, 0.17);
+
+  /* Accent alpha helpers */
+  --cobalt-tile: rgba(21, 88, 201, 0.50);
+  --cobalt-soft: rgba(21, 88, 201, 0.24);
+  --cobalt-border: rgba(120, 169, 242, 0.36);
+  --cobalt-glow: 0 0 20px rgba(21, 88, 201, 0.70);
+  --cobalt-ring: 0 0 0 3px rgba(21, 88, 201, 0.32);
+
+  --lime-soft: rgba(212, 255, 36, 0.12);
+  --lime-border: rgba(212, 255, 36, 0.25);
+  --lime-glow: 0 0 18px rgba(212, 255, 36, 0.42);
+
+  /* Glass Borders & Elevation Shadows */
+  --glass-border-subtle: rgba(255, 255, 255, 0.08);
+  --glass-border: rgba(255, 255, 255, 0.12);
+  --glass-border-strong: rgba(255, 255, 255, 0.14);
+  --glass-sheen: linear-gradient(135deg, rgba(255, 255, 255, 0.09), transparent 40%);
+  --glass-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 8px 32px rgba(0, 0, 0, 0.35);
+  --glass-shadow-menu: inset 0 1px 0 rgba(255, 255, 255, 0.14), 0 12px 40px rgba(0, 0, 0, 0.45);
+  --glass-shadow-segment: 0 2px 8px rgba(0, 0, 0, 0.28);
+
+  /* Glass Levels */
+  --glass-1-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.09), transparent 40%),
+    rgba(9, 12, 24, calc(0.58 * var(--glass-alpha-scale)));
+  --glass-1-filter: blur(calc(24px * var(--glass-blur-scale))) saturate(160%);
+
+  --glass-2-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.09), transparent 40%),
+    rgba(11, 15, 32, calc(0.66 * var(--glass-alpha-scale)));
+  --glass-2-filter: blur(calc(32px * var(--glass-blur-scale))) saturate(170%);
+
+  --glass-3-bg: linear-gradient(135deg, rgba(255, 255, 255, 0.09), transparent 40%),
+    rgba(14, 20, 46, calc(0.82 * var(--glass-alpha-scale)));
+  --glass-3-filter: blur(calc(40px * var(--glass-blur-scale))) saturate(180%);
+
+  /* Solid Editor & Terminal Surface (NO backdrop-filter) */
+  --surface-editor: rgba(3, 4, 7, 0.95);
+  --surface-terminal: rgba(3, 4, 7, 0.95);
+  --surface-root: var(--bg-deep);
+
+  /* Canvas / Monaco / xterm helper tokens (defined once here) */
+  --editor-fg: #EDEDED;
+  --editor-line-num: #8F96A3;
+  --editor-line-hl: #FFFFFF0B;
+  --editor-indent: #FFFFFF14;
+  --editor-widget-bg: #0E142E;
+  --editor-widget-border: #FFFFFF24;
+  --term-fg: #EAECEF;
+  --term-bright-white: #FFFFFF;
+
+  /* Radii & Spacing */
+  --panel-gap: 10px;
+  --radius-panel: 20px;
+  --radius-row: 16px;
+  --radius-group: 14px;
+  --radius-pill: 999px;
+  --radius-rail: 28px;
+  --radius-squircle: 13px;
+  --radius-tile: 10px;
+  --radius-input-pill: 22px;
+
+  /* Typography */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "SF Pro Display", "Inter", system-ui, sans-serif;
+  --font-mono: "SF Mono", ui-monospace, Menlo, "JetBrains Mono", monospace;
+
+  /* Motion */
+  --ease-glass: cubic-bezier(0.2, 0.8, 0.2, 1);
+
+  /* Semantic aliases for compatibility */
+  --fm-bg: var(--bg-deep);
+  --fm-surface: var(--bg-deep);
+  --fm-panel: var(--bg-deep);
+  --fm-elevated: var(--surface-secondary);
+  --fm-border: var(--glass-border);
+  --fm-border-strong: var(--glass-border-strong);
+  --fm-accent: var(--cobalt);
+  --fm-accent-hover: var(--cobalt-text);
+  --fm-accent-soft: var(--cobalt-soft);
+  --fm-text-primary: var(--text-1);
+  --fm-text-secondary: var(--text-2);
+  --fm-text-muted: var(--text-3);
+  --fm-emerald: var(--lime);
+  --fm-amber: var(--cobalt-text);
+  --fm-rose: var(--text-1);
+}
+
+/* Native Desktop Material States */
+html.mat-acrylic {
+  --glass-alpha-scale: 0.84;
+  --surface-root: rgba(3, 4, 7, 0.78);
+}
+
+html.mat-vibrancy {
+  --glass-alpha-scale: 0.76;
+  --surface-root: rgba(3, 4, 7, 0.56);
+}
+
+html.mat-css {
+  --surface-root: var(--bg-deep);
+}
+
+/* Solid Mode (Appearance setting or prefers-reduced-transparency) */
+html.mat-solid {
+  --glass-blur-scale: 0;
+  --glass-alpha-scale: 1;
+  --surface-root: var(--bg-deep);
+  --glass-1-bg: rgb(9, 12, 24);
+  --glass-1-filter: none;
+  --glass-2-bg: rgb(11, 15, 32);
+  --glass-2-filter: none;
+  --glass-3-bg: rgb(14, 20, 46);
+  --glass-3-filter: none;
+  --surface-editor: var(--bg-deep);
+  --surface-terminal: var(--bg-deep);
+}
+
+/* Accent preset variants (Cobalt family only) */
+html[data-accent='cobalt'] {
+  --cobalt: #1558C9;
+  --cobalt-text: #78A9F2;
+}
+
+html[data-accent='cobalt-bright'] {
+  --cobalt: #1E66DE;
+  --cobalt-text: #8EB8FA;
+  --cobalt-tile: rgba(30, 102, 222, 0.52);
+  --cobalt-glow: 0 0 22px rgba(30, 102, 222, 0.75);
+}
+
+html[data-accent='cobalt-deep'] {
+  --cobalt: #1147A6;
+  --cobalt-text: #78A9F2;
+  --cobalt-tile: rgba(17, 71, 166, 0.52);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --glass-blur-scale: 0;
+    --glass-1-bg: rgb(9, 12, 24);
+    --glass-1-filter: none;
+    --glass-2-bg: rgb(11, 15, 32);
+    --glass-2-filter: none;
+    --glass-3-bg: rgb(14, 20, 46);
+    --glass-3-filter: none;
+    --surface-editor: var(--bg-deep);
+    --surface-terminal: var(--bg-deep);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .lg-mesh-layer {
+    animation: none !important;
+  }
+  .lg-overlay-enter {
+    animation: none !important;
+  }
+}
+
+html.reduce-motion .lg-mesh-layer,
+html.reduce-motion .lg-overlay-enter,
+html.mat-solid .lg-mesh-layer {
+  animation: none !important;
+}

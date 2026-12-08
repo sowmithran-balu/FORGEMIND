@@ -73,21 +73,21 @@ export const ProjectHomeSection: React.FC<ProjectHomeSectionProps> = ({
   };
 
   return (
-    <div className="h-full overflow-y-auto bg-[#1F1F1F] p-5 text-[#CCCCCC]">
-      {/* Clean Flat Workspace Header */}
-      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-[#2B2B2B] pb-4">
+    <div className="h-full space-y-4 overflow-y-auto rounded-[20px] p-5 text-[var(--text-1)]">
+      {/* Liquid Glass Workspace Header */}
+      <div className="lg-glass-2 flex flex-wrap items-center justify-between gap-4 rounded-[20px] p-5">
         <div>
-          <div className="flex items-center gap-2">
-            <h1 className="text-base font-semibold text-[#E5E5E5]">{workspaceName}</h1>
-            <span className="text-[11px] text-[#868686]">
-              FORGEMIND — BUILD. CHALLENGE. LEARN. EVOLVE.
+          <div className="flex items-center gap-2.5">
+            <h1 className="lg-panel-title text-[17px]">{workspaceName}</h1>
+            <span className="rounded-full border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--text-2)]">
+              Engineering workspace
             </span>
           </div>
-          <div className="mt-1 font-mono text-[11.5px] text-[#868686]">{workspacePath}</div>
+          <div className="mt-1 font-mono text-[12px] text-[var(--text-2)]">{workspacePath}</div>
           {!isDesktop && (
-            <div className="mt-2 text-[11.5px] text-amber-300/90">
-              Browser Preview Mode — run <code className="font-mono">npm run dev</code> for native
-              Electron filesystem & terminal.
+            <div className="mt-2 text-[11.5px] text-[var(--cobalt-text)]">
+              Browser preview mode — run <code className="font-mono">npm run dev</code> for native
+              Electron filesystem &amp; terminal.
             </div>
           )}
         </div>
@@ -97,26 +97,26 @@ export const ProjectHomeSection: React.FC<ProjectHomeSectionProps> = ({
             <button
               type="button"
               onClick={() => setShowNewProject((v) => !v)}
-              className="inline-flex items-center gap-1.5 rounded border border-[#2E323B] bg-[#18191C] px-3 py-1.5 text-xs text-[#D4D4D8] hover:bg-[#23252C]"
+              className="lg-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
             >
-              <FolderPlus className="h-3.5 w-3.5 text-[#3B82F6]" />
-              New Project
+              <FolderPlus className="h-3.5 w-3.5 text-[var(--cobalt-text)]" />
+              New project
             </button>
           )}
           <button
             type="button"
             onClick={onPickFolder}
-            className="inline-flex items-center gap-1.5 rounded border border-[#2E323B] bg-[#25272D] px-3 py-1.5 text-xs text-[#E4E4E7] hover:bg-[#2E3138]"
+            className="lg-btn-cobalt inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
           >
-            <FolderOpen className="h-3.5 w-3.5 text-[#3B82F6]" />
-            Open Folder
+            <FolderOpen className="h-3.5 w-3.5" />
+            Open folder
           </button>
           <button
             type="button"
             onClick={() => onNavigate('editor-workspace')}
-            className="inline-flex items-center gap-1.5 rounded border border-[#2E323B] bg-[#18191C] px-3 py-1.5 text-xs text-[#D4D4D8] hover:bg-[#23252C]"
+            className="lg-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
           >
-            <Code2 className="h-3.5 w-3.5 text-[#3B82F6]" />
+            <Code2 className="h-3.5 w-3.5 text-[var(--cobalt-text)]" />
             Editor
           </button>
         </div>
@@ -125,70 +125,70 @@ export const ProjectHomeSection: React.FC<ProjectHomeSectionProps> = ({
       {showNewProject && (
         <form
           onSubmit={handleCreateSubmit}
-          className="mt-4 rounded border border-[#2A2D34] bg-[#18191C] p-3.5"
+          className="lg-glass-2 rounded-[20px] p-4"
         >
-          <div className="mb-2 text-xs font-semibold text-[#E4E4E7]">Create New Project</div>
+          <div className="mb-2.5 text-[13px] font-semibold text-[var(--text-1)]">Create new project</div>
           <div className="flex flex-wrap items-center gap-2">
             <input
               autoFocus
               value={newProjectName}
               onChange={(e) => setNewProjectName(e.target.value)}
               placeholder="Project folder name (e.g. my-service)"
-              className="min-w-[220px] flex-1 rounded border border-[#2E323B] bg-[#141518] px-2.5 py-1.5 text-xs text-[#E4E4E7] outline-none focus:border-[#3B82F6]"
+              className="min-w-[220px] flex-1 rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3.5 py-1.5 text-xs text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none focus:border-[var(--cobalt-text)]"
             />
             <select
               value={newProjectTemplate}
               onChange={(e) =>
                 setNewProjectTemplate(e.target.value as 'node-ts' | 'python' | 'empty')
               }
-              className="rounded border border-[#2E323B] bg-[#141518] px-2.5 py-1.5 text-xs text-[#D4D4D8]"
+              className="rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3 py-1.5 text-xs text-[var(--text-1)] outline-none"
             >
               <option value="node-ts">Node.js + TypeScript</option>
               <option value="python">Python (pyproject.toml)</option>
-              <option value="empty">Empty Project</option>
+              <option value="empty">Empty project</option>
             </select>
             <button
               type="submit"
-              className="rounded bg-[#2563EB] px-3 py-1.5 text-xs text-white hover:bg-[#1D4ED8]"
+              className="lg-btn-cobalt px-3.5 py-1.5 text-xs"
             >
-              Choose Parent &amp; Create
+              Choose parent &amp; create
             </button>
             <button
               type="button"
               onClick={() => setShowNewProject(false)}
-              className="px-2 py-1.5 text-xs text-[#8A8F98] hover:text-[#E4E4E7]"
+              className="lg-btn-secondary px-3 py-1.5 text-xs"
             >
               Cancel
             </button>
           </div>
-          {createError && <div className="mt-2 text-xs text-rose-400">{createError}</div>}
+          {createError && <div className="mt-2 text-xs text-[var(--lime)]">{createError}</div>}
         </form>
       )}
 
       {/* Compact Metrics Row */}
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <div className="rounded border border-[#2A2D34] bg-[#18191C] px-3.5 py-2.5">
-          <div className="text-[11px] text-[#8A8F98]">Files</div>
-          <div className="mt-0.5 font-mono text-base font-semibold text-[#F4F4F5]">
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+        <div className="lg-glass-2 rounded-[20px] px-4 py-3">
+          <div className="lg-section-label">Files</div>
+          <div className="lg-stat-number mt-1 font-mono text-[26px] text-[var(--text-1)]">
             {intelligence ? intelligence.totalFiles : '—'}
           </div>
         </div>
-        <div className="rounded border border-[#2A2D34] bg-[#18191C] px-3.5 py-2.5">
-          <div className="text-[11px] text-[#8A8F98]">Lines of Code</div>
-          <div className="mt-0.5 font-mono text-base font-semibold text-[#F4F4F5]">
+        <div className="lg-glass-2 rounded-[20px] px-4 py-3">
+          <div className="lg-section-label">Lines of code</div>
+          <div className="lg-stat-number mt-1 font-mono text-[26px] text-[var(--cobalt-text)]">
             {intelligence ? intelligence.totalLines.toLocaleString() : '—'}
           </div>
         </div>
-        <div className="rounded border border-[#2A2D34] bg-[#18191C] px-3.5 py-2.5">
-          <div className="text-[11px] text-[#8A8F98]">Git Branch</div>
-          <div className="mt-0.5 flex items-center gap-1.5 font-mono text-sm font-medium text-[#F4F4F5]">
-            <GitBranch className="h-3.5 w-3.5 text-[#3B82F6]" />
+        <div className="lg-glass-2 rounded-[20px] px-4 py-3">
+          <div className="lg-section-label">Git branch</div>
+          <div className="mt-2 flex items-center gap-1.5 font-mono text-sm font-semibold text-[var(--lime)]">
+            <GitBranch className="h-4 w-4 text-[var(--lime)]" />
             <span className="truncate">{gitStatus.branch}</span>
           </div>
         </div>
-        <div className="rounded border border-[#2A2D34] bg-[#18191C] px-3.5 py-2.5">
-          <div className="text-[11px] text-[#8A8F98]">Detected Stack</div>
-          <div className="mt-0.5 truncate text-xs font-medium text-[#D4D4D8]">
+        <div className="lg-glass-2 rounded-[20px] px-4 py-3">
+          <div className="lg-section-label">Detected stack</div>
+          <div className="mt-2 truncate text-xs font-medium text-[var(--text-1)]">
             {projectConfig && projectConfig.frameworks.length > 0
               ? projectConfig.frameworks.join(', ')
               : projectConfig?.projectTypes.join(', ') || 'Detecting...'}
@@ -196,16 +196,16 @@ export const ProjectHomeSection: React.FC<ProjectHomeSectionProps> = ({
         </div>
       </div>
 
-      {/* Flat Three-Column Workspace Grid */}
-      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-3">
-        <SurfaceCard title="Sections" badge={<MaturityBadge level="live" compact />}>
-          <div className="divide-y divide-[#25272D]">
+      {/* Three-Column Workspace Grid */}
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <SurfaceCard glass title="Sections" badge={<MaturityBadge level="live" compact />}>
+          <div className="space-y-1">
             {[
-              { id: 'editor-workspace' as const, label: 'Editor Workspace', icon: Code2 },
-              { id: 'integrated-terminal' as const, label: 'Integrated Terminal', icon: TerminalSquare },
-              { id: 'project-intelligence' as const, label: 'Project Intelligence', icon: Brain },
-              { id: 'truth-engine' as const, label: 'Engineering Truth Engine', icon: CheckCircle2 },
-              { id: 'security-governance' as const, label: 'Security & Governance', icon: ShieldCheck },
+              { id: 'editor-workspace' as const, label: 'Editor workspace', icon: Code2 },
+              { id: 'integrated-terminal' as const, label: 'Integrated terminal', icon: TerminalSquare },
+              { id: 'project-intelligence' as const, label: 'Project intelligence', icon: Brain },
+              { id: 'truth-engine' as const, label: 'Engineering truth engine', icon: CheckCircle2 },
+              { id: 'security-governance' as const, label: 'Security & governance', icon: ShieldCheck },
             ].map((item) => {
               const Icon = item.icon;
               return (
@@ -213,9 +213,9 @@ export const ProjectHomeSection: React.FC<ProjectHomeSectionProps> = ({
                   key={item.id}
                   type="button"
                   onClick={() => onNavigate(item.id)}
-                  className="flex w-full items-center gap-2.5 py-2 text-left text-xs text-[#CCCCCC] hover:text-white"
+                  className="flex w-full items-center gap-2.5 rounded-full px-3 py-1.5 text-left text-xs text-[var(--text-1)] transition-colors hover:bg-[var(--surface-hover)]"
                 >
-                  <Icon className="h-3.5 w-3.5 text-[#8A8F98]" />
+                  <Icon className="h-3.5 w-3.5 text-[var(--cobalt-text)]" />
                   <span>{item.label}</span>
                 </button>
               );
@@ -224,39 +224,40 @@ export const ProjectHomeSection: React.FC<ProjectHomeSectionProps> = ({
         </SurfaceCard>
 
         <SurfaceCard
+          glass
           title="Configuration & LSP"
           badge={<MaturityBadge level="live" compact />}
         >
           <div className="space-y-3 text-xs">
             <div>
-              <div className="mb-1 text-[11px] text-[#8A8F98]">Detected Config Files</div>
-              <div className="flex flex-wrap gap-1">
+              <div className="lg-section-label mb-1.5">Detected config files</div>
+              <div className="flex flex-wrap gap-1.5">
                 {projectConfig?.configFiles.length ? (
                   projectConfig.configFiles.map((cfg) => (
                     <span
                       key={cfg}
-                      className="rounded border border-[#2A2D34] bg-[#141518] px-1.5 py-0.5 font-mono text-[10.5px] text-[#CCCCCC]"
+                      className="rounded-full border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-0.5 font-mono text-[10.5px] text-[var(--text-1)]"
                     >
                       {cfg}
                     </span>
                   ))
                 ) : (
-                  <span className="text-[#6B7280]">None detected</span>
+                  <span className="text-[var(--text-3)]">None detected</span>
                 )}
               </div>
             </div>
 
-            <div className="border-t border-[#25272D] pt-2.5">
-              <div className="mb-1.5 text-[11px] text-[#8A8F98]">Language Server Protocol (LSP)</div>
+            <div className="border-t border-[var(--glass-border-subtle)] pt-2.5">
+              <div className="lg-section-label mb-1.5">Language server protocol (LSP)</div>
               <div className="space-y-1.5">
                 {lspCapabilities.map((srv) => (
                   <div
                     key={srv.id}
-                    className="flex items-center justify-between rounded border border-[#25272D] bg-[#141518] px-2.5 py-1.5"
+                    className="flex items-center justify-between rounded-[14px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3 py-2"
                   >
                     <div className="min-w-0">
-                      <div className="font-mono text-[11px] text-[#D4D4D8]">{srv.command}</div>
-                      <div className="text-[10.5px] text-[#7D838D]">
+                      <div className="font-mono text-[11px] text-[var(--text-1)]">{srv.command}</div>
+                      <div className="text-[10.5px] text-[var(--text-2)]">
                         {srv.running
                           ? `Running (PID ${srv.pid})`
                           : srv.available
@@ -268,7 +269,7 @@ export const ProjectHomeSection: React.FC<ProjectHomeSectionProps> = ({
                       <button
                         type="button"
                         onClick={() => onStartLsp(srv.id)}
-                        className="shrink-0 text-[11px] text-[#3B82F6] hover:underline"
+                        className="shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-medium text-[var(--cobalt-text)] hover:bg-[var(--cobalt-soft)]"
                       >
                         Start
                       </button>
@@ -280,21 +281,22 @@ export const ProjectHomeSection: React.FC<ProjectHomeSectionProps> = ({
           </div>
         </SurfaceCard>
 
-        <div className="space-y-4">
+        <div className="space-y-3">
           <SurfaceCard
+            glass
             title="Files"
             badge={
               <button
                 type="button"
                 onClick={onRefreshIntelligence}
-                className="text-[11px] text-[#3B82F6] hover:underline"
+                className="rounded-full px-2 py-0.5 text-[11px] font-medium text-[var(--cobalt-text)] hover:bg-[var(--cobalt-soft)]"
               >
                 Rescan
               </button>
             }
           >
-            <div className="space-y-2">
-              <div className="text-[11px] text-[#8A8F98]">Open Tabs ({openTabs.length})</div>
+            <div className="space-y-1.5">
+              <div className="lg-section-label">Open tabs ({openTabs.length})</div>
               {openTabs.slice(0, 4).map((t) => (
                 <button
                   key={t.path}
@@ -303,44 +305,49 @@ export const ProjectHomeSection: React.FC<ProjectHomeSectionProps> = ({
                     onOpenFile(t.path);
                     onNavigate('editor-workspace');
                   }}
-                  className="flex w-full items-center justify-between py-0.5 text-left font-mono text-[11.5px] text-[#CCCCCC] hover:text-white"
+                  className="flex w-full items-center justify-between rounded-full px-2.5 py-1 text-left font-mono text-[11.5px] text-[var(--text-1)] hover:bg-[var(--surface-hover)]"
                 >
                   <span className="truncate">{t.relativePath}</span>
-                  {t.isDirty && <span className="text-[#3B82F6]">*</span>}
+                  {t.isDirty && <span className="h-1.5 w-1.5 rounded-full bg-[var(--lime)]" />}
                 </button>
               ))}
-              {intelligence?.largestFiles.slice(0, 3).map((f) => (
-                <button
-                  key={f.relativePath}
-                  type="button"
-                  onClick={() => {
-                    onOpenFile(`${workspacePath}/${f.relativePath}`);
-                    onNavigate('editor-workspace');
-                  }}
-                  className="flex w-full items-center justify-between py-0.5 text-left text-[11px] text-[#9CA3AF] hover:text-white"
-                >
-                  <span className="truncate font-mono">{f.relativePath}</span>
-                  <span className="font-mono text-[10px] text-[#7D838D]">
-                    {formatBytes(f.size)}
-                  </span>
-                </button>
-              ))}
+              {(intelligence?.largestFiles ?? []).slice(0, 3).map((raw, idx) => {
+                const f = raw as { relativePath?: string; path?: string; size?: number };
+                const rel = f.relativePath || f.path || '';
+                return (
+                  <button
+                    key={rel || `home-largest-${idx}`}
+                    type="button"
+                    onClick={() => {
+                      if (!rel) return;
+                      onOpenFile(`${workspacePath}/${rel}`);
+                      onNavigate('editor-workspace');
+                    }}
+                    className="flex w-full items-center justify-between rounded-full px-2.5 py-1 text-left text-[11px] text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+                  >
+                    <span className="truncate font-mono">{rel}</span>
+                    <span className="font-mono text-[10.5px] text-[var(--text-3)]">
+                      {formatBytes(f.size ?? 0)}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
           </SurfaceCard>
 
-          <SurfaceCard title="Recent Git Commits">
+          <SurfaceCard glass title="Recent Git commits">
             {!gitStatus.isRepo ? (
-              <div className="text-xs text-[#6B7280]">Not a Git repository.</div>
+              <div className="text-xs text-[var(--text-3)]">Not a Git repository.</div>
             ) : gitStatus.recentCommits.length === 0 ? (
-              <div className="text-xs text-[#6B7280]">No commits yet.</div>
+              <div className="text-xs text-[var(--text-3)]">No commits yet.</div>
             ) : (
-              <div className="divide-y divide-[#25272D]">
+              <div className="divide-y divide-[var(--glass-border-subtle)]">
                 {gitStatus.recentCommits.slice(0, 4).map((c) => (
-                  <div key={c.hash} className="flex items-start gap-2 py-1.5">
-                    <GitCommitHorizontal className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#8A8F98]" />
+                  <div key={c.hash} className="flex items-start gap-2 py-2">
+                    <GitCommitHorizontal className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--cobalt-text)]" />
                     <div className="min-w-0">
-                      <div className="truncate text-xs text-[#D4D4D8]">{c.subject}</div>
-                      <div className="font-mono text-[10px] text-[#7D838D]">
+                      <div className="truncate text-xs text-[var(--text-1)]">{c.subject}</div>
+                      <div className="font-mono text-[10.5px] text-[var(--text-3)]">
                         {c.hash} • {c.relativeTime}
                       </div>
                     </div>

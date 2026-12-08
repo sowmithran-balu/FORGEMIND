@@ -147,19 +147,19 @@ const CodeBlock: React.FC<{ language: string; code: string }> = ({ language, cod
   };
 
   return (
-    <div className="my-2 overflow-hidden rounded border border-[#2A2D34] bg-[#141518]">
-      <div className="flex items-center justify-between border-b border-[#25272D] px-2.5 py-1 text-[10.5px] text-[#8A8F98]">
+    <div className="my-2 overflow-hidden rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--bg-deep)]">
+      <div className="flex items-center justify-between border-b border-[var(--glass-border-subtle)] px-3 py-1.5 text-[11px] text-[var(--text-2)]">
         <span className="font-mono">{language || 'text'}</span>
         <button
           type="button"
           onClick={handleCopy}
-          className="inline-flex items-center gap-1 hover:text-[#E4E4E7]"
+          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
         >
-          {copied ? <Check className="h-3 w-3 text-emerald-400" /> : <Copy className="h-3 w-3" />}
+          {copied ? <Check className="h-3 w-3 text-[var(--lime)]" /> : <Copy className="h-3 w-3" />}
           <span>{copied ? 'Copied' : 'Copy'}</span>
         </button>
       </div>
-      <pre className="overflow-x-auto p-2.5 font-mono text-[11.5px] leading-relaxed text-[#D4D4D8]">
+      <pre className="overflow-x-auto p-3 font-mono text-[11.5px] leading-relaxed text-[var(--text-1)]">
         <code>{code}</code>
       </pre>
     </div>
@@ -194,14 +194,14 @@ const MarkdownMessage: React.FC<{ content?: string; isError?: boolean }> = ({
     return tokens.map((tok, i) => {
       if (tok.startsWith('`') && tok.endsWith('`') && tok.length >= 2) {
         return (
-          <code key={i} className="rounded bg-[#25272D] px-1 py-0.5 font-mono text-[11px] text-[#E4E4E7]">
+          <code key={i} className="rounded-md bg-[var(--surface-secondary)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--cobalt-text)]">
             {tok.slice(1, -1)}
           </code>
         );
       }
       if (tok.startsWith('**') && tok.endsWith('**') && tok.length >= 4) {
         return (
-          <strong key={i} className="font-semibold text-[#F4F4F5]">
+          <strong key={i} className="font-semibold text-[var(--text-1)]">
             {tok.slice(2, -2)}
           </strong>
         );
@@ -211,7 +211,7 @@ const MarkdownMessage: React.FC<{ content?: string; isError?: boolean }> = ({
   };
 
   return (
-    <div className={`space-y-1.5 text-[12.5px] leading-[1.6] ${isError ? 'text-rose-300' : 'text-[#CCCCCC]'}`}>
+    <div className={`space-y-1.5 text-[13px] leading-[1.6] ${isError ? 'text-[var(--lime)]' : 'text-[var(--text-1)]'}`}>
       {segments.map((seg, idx) =>
         seg.type === 'code' ? (
           <CodeBlock key={idx} language={seg.lang || ''} code={seg.body} />
@@ -475,7 +475,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
         .map((t) => ({ relativePath: t.relativePath, content: t.content }));
 
       const res = await engineClient.chat({
-        project_id: workspaceName.toLowerCase(),
+        project_id: (workspaceName || 'forgemind').toLowerCase(),
         workspace_root: workspacePath,
         provider: selectedChoice.provider,
         model: selectedChoice.model,
@@ -594,7 +594,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
     try {
       await engineClient.streamAgentRun(
         {
-          project_id: workspaceName.toLowerCase(),
+          project_id: (workspaceName || 'forgemind').toLowerCase(),
           workspace_root: workspacePath,
           goal: goalText,
           provider: selectedChoice.provider,
@@ -867,7 +867,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       setSending(true);
       try {
         const detail = await engineClient.startHarnessSession({
-          project_id: workspaceName.toLowerCase(),
+          project_id: (workspaceName || 'forgemind').toLowerCase(),
           workspace_root: workspacePath,
           goal: planGoal,
           provider: selectedChoice.provider,
@@ -919,7 +919,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
               ? [activeTab.relativePath]
               : [];
         const res = await engineClient.startBugFixRun({
-          project_id: workspaceName.toLowerCase(),
+          project_id: (workspaceName || 'forgemind').toLowerCase(),
           workspace_root: workspacePath,
           bug_description: bugDesc,
           target_files: targetFiles,
@@ -1051,18 +1051,18 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
   const providerConfigured = Boolean(health?.model_providers?.[selectedChoice.provider]);
 
   return (
-    <aside className="relative flex h-full flex-col border-l border-[#2B2B2B] bg-[#181818]">
+    <aside className="relative flex h-full flex-col bg-transparent">
       {/* Header */}
-      <div className="flex h-[35px] shrink-0 items-center justify-between border-b border-[#2B2B2B] px-3">
-        <span className="truncate text-[12px] font-medium text-[#CCCCCC]">
-          Forgemind Engine
+      <div className="flex h-11 shrink-0 items-center justify-between border-b border-[var(--glass-border-subtle)] px-3.5">
+        <span className="lg-panel-title truncate">
+          Forgemind engine
         </span>
-        <div className="flex items-center gap-0.5 text-[#8A8F98]">
+        <div className="flex items-center gap-1 text-[var(--text-2)]">
           {onSwitchToNativeSdk && (
             <button
               type="button"
               onClick={onSwitchToNativeSdk}
-              className="mr-1 rounded border border-[#2B2B2B] px-1.5 py-0.5 text-[10px] hover:bg-[#2A2D2E] hover:text-white"
+              className="mr-1 rounded-full border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-1)] hover:bg-[var(--surface-hover)]"
             >
               Gemini SDK
             </button>
@@ -1070,17 +1070,19 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
           <button
             type="button"
             onClick={() => setTurns([])}
-            title="New Chat (/clear)"
-            className="rounded p-1 hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
+            aria-label="New chat"
+            title="New chat (/clear)"
+            className="rounded-full p-1.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={() => setShowKeyConfig((v) => !v)}
-            title="Configure AI Provider Key or Local Endpoint"
-            className={`rounded p-1 hover:bg-[#2A2D34] ${
-              showKeyConfig ? 'text-[#3B82F6]' : 'hover:text-[#E4E4E7]'
+            aria-label="Configure AI provider"
+            title="Configure AI provider key or local endpoint"
+            className={`rounded-full p-1.5 hover:bg-[var(--surface-hover)] ${
+              showKeyConfig ? 'bg-[var(--cobalt-soft)] text-[var(--cobalt-text)]' : 'hover:text-[var(--text-1)]'
             }`}
           >
             <KeyRound className="h-3.5 w-3.5" />
@@ -1088,24 +1090,27 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
           <button
             type="button"
             onClick={() => onNavigateSection('live-preview')}
-            title="Live App Preview & Artifacts"
-            className="rounded p-1 hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
+            aria-label="Open Live preview and artifacts"
+            title="Live app preview & artifacts"
+            className="rounded-full p-1.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
           >
             <Globe className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={() => onNavigateSection('agent-command-center')}
-            title="Agent Command Center"
-            className="rounded p-1 hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
+            aria-label="Open Agent command center"
+            title="Agent command center"
+            className="rounded-full p-1.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
           >
             <Clock className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={onClose}
-            title="Close Panel (Ctrl+Shift+A)"
-            className="rounded p-1 hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
+            aria-label="Close Forgemind panel"
+            title="Close panel (Ctrl+Shift+A)"
+            className="rounded-full p-1.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -1113,33 +1118,42 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       </div>
 
       {/* Subtle Connection & Auto-Apply Strip */}
-      <div className="flex items-center justify-between border-b border-[#25272D] bg-[#16171A] px-3 py-1.5 text-[11px] text-[#8A8F98]">
+      <div className="flex items-center justify-between border-b border-[var(--glass-border-subtle)] px-3.5 py-2 text-[11.5px] text-[var(--text-2)]">
         {!health ? (
           <>
-            <span>Python Engine offline</span>
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--lime-border)] bg-[var(--lime-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--lime)]">
+              <span className="h-1.5 w-1.5 rounded-full bg-[var(--lime)]" aria-hidden="true" />
+              engine offline
+            </span>
             <div className="flex items-center gap-2">
               {isDesktop && (
                 <button
                   type="button"
                   disabled={startingEngine}
                   onClick={handleStartEngine}
-                  className="inline-flex items-center gap-1 text-[#3B82F6] hover:underline disabled:opacity-50"
+                  className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium text-[var(--cobalt-text)] hover:bg-[var(--surface-hover)] disabled:opacity-50"
                 >
                   <Play className="h-3 w-3" />
-                  {startingEngine ? 'Starting...' : 'Start Engine'}
+                  {startingEngine ? 'Starting...' : 'Start engine'}
                 </button>
               )}
-              <button type="button" onClick={refreshHealth} title="Retry Connection">
-                <RefreshCw className="h-3 w-3 hover:text-[#E4E4E7]" />
+              <button
+                type="button"
+                aria-label="Retry engine connection"
+                onClick={refreshHealth}
+                title="Retry connection"
+                className="rounded-full p-1 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+              >
+                <RefreshCw className="h-3 w-3" />
               </button>
             </div>
           </>
         ) : (
           <>
-            <span className="flex items-center gap-1.5">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--lime-border)] bg-[var(--lime-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--lime)]">
               <span
                 className={`h-1.5 w-1.5 rounded-full ${
-                  providerConfigured ? 'bg-emerald-400' : 'bg-amber-400'
+                  providerConfigured ? 'bg-[var(--lime)] shadow-[0_0_8px_var(--lime)]' : 'bg-[var(--cobalt-text)]'
                 }`}
               />
               <span>
@@ -1151,22 +1165,22 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
             <div className="flex items-center gap-2.5">
               <label
                 title="Automatically write proposed code edits to workspace files & Monaco"
-                className="flex cursor-pointer items-center gap-1 text-[10.5px] text-[#9CA3AF]"
+                className="flex cursor-pointer items-center gap-1.5 text-[11px] text-[var(--text-2)]"
               >
                 <input
                   type="checkbox"
                   checked={autoApplyEdits}
                   onChange={(e) => setAutoApplyEdits(e.target.checked)}
-                  className="h-3 w-3 accent-[#3B82F6]"
+                  className="h-3.5 w-3.5 accent-[var(--cobalt)]"
                 />
                 <span>Auto-apply</span>
               </label>
               <button
                 type="button"
                 onClick={() => setShowKeyConfig((v) => !v)}
-                className="text-[#3B82F6] hover:underline"
+                className="rounded-full px-2 py-0.5 text-[11px] font-medium text-[var(--cobalt-text)] hover:bg-[var(--surface-hover)]"
               >
-                {providerConfigured ? 'Provider' : 'Configure Key'}
+                {providerConfigured ? 'Provider' : 'Configure key'}
               </button>
             </div>
           </>
@@ -1176,7 +1190,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       {/* Inline Provider Key / Local Endpoint Configurator */}
       {showKeyConfig &&
         (selectedChoice.provider === 'openai' ? (
-          <div className="border-b border-[#2A2D34] bg-[#1F2126] p-2.5">
+          <div className="border-b border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3">
             <OpenAIConnectionCard
               compact
               onStatusChange={() => refreshHealth()}
@@ -1186,9 +1200,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
         ) : (
         <form
           onSubmit={handleSaveProviderConfig}
-          className="border-b border-[#2A2D34] bg-[#1F2126] p-3 text-xs space-y-2"
+          className="space-y-2.5 border-b border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3.5 text-xs"
         >
-          <div className="font-medium text-[#D4D4D8]">
+          <div className="font-semibold text-[var(--text-1)]">
             Connect {selectedChoice.label} (in-memory only)
           </div>
           {selectedChoice.provider === 'openai_compatible' || selectedChoice.provider === 'ollama' ? (
@@ -1200,10 +1214,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                   ? 'http://localhost:11434'
                   : 'http://localhost:11434/v1'
               }
-              className="w-full rounded border border-[#2E323B] bg-[#141518] px-2 py-1 font-mono text-[11.5px] text-[#E4E4E7] outline-none focus:border-[#3B82F6]"
+              className="w-full rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3 py-1.5 font-mono text-[11.5px] text-[var(--text-1)] outline-none focus:border-[var(--cobalt-text)]"
             />
           ) : selectedChoice.provider === 'local_instruct' ? (
-            <div className="text-[11px] text-[#9CA3AF]">
+            <div className="text-[11.5px] text-[var(--text-2)]">
               Uses FORGEMIND fine-tuned LoRA adapter at <code className="font-mono">lm-from-scratch/models/lora_antigravity</code>.
             </div>
           ) : (
@@ -1212,24 +1226,24 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
               value={keyInput}
               onChange={(e) => setKeyInput(e.target.value)}
               placeholder={`Paste your ${selectedChoice.provider.toUpperCase()} API key...`}
-              className="w-full rounded border border-[#2E323B] bg-[#141518] px-2 py-1 font-mono text-[11.5px] text-[#E4E4E7] outline-none focus:border-[#3B82F6]"
+              className="w-full rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3 py-1.5 font-mono text-[11.5px] text-[var(--text-1)] outline-none focus:border-[var(--cobalt-text)]"
             />
           )}
-          <div className="text-[11px] text-[#8A8F98]">
+          <div className="text-[11px] text-[var(--text-3)]">
             Keys stay strictly in Python backend RAM for live model calls.
           </div>
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowKeyConfig(false)}
-              className="px-2 py-1 text-[11px] text-[#8A8F98] hover:text-[#E4E4E7]"
+              className="lg-btn-secondary px-3 py-1 text-[11px]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!health}
-              className="rounded bg-[#2563EB] px-2.5 py-1 text-[11px] text-white hover:bg-[#1D4ED8] disabled:opacity-40"
+              className="lg-btn-cobalt px-3 py-1 text-[11px] disabled:opacity-40"
             >
               Connect
             </button>
@@ -1240,20 +1254,20 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       {/* Chat Thread */}
       <div
         ref={scrollRef}
-        className="flex-1 overflow-y-auto px-3.5 py-3 text-[12.5px] leading-relaxed text-[#CCCCCC]"
+        className="flex-1 overflow-y-auto px-3.5 py-3 text-[13px] leading-relaxed text-[var(--text-1)]"
       >
         {turns.length === 0 ? (
-          <div className="space-y-2.5 text-[12px] text-[#8A8F98]">
-            <p className="text-[#B4B8C0]">
-              Ready in <span className="text-[#E4E4E7]">{workspaceName}</span> ({gitStatus.branch}).
+          <div className="space-y-2.5 text-[12.5px] text-[var(--text-2)]">
+            <p className="text-[var(--text-1)]">
+              Ready in <span className="font-semibold text-[var(--cobalt-text)]">{workspaceName}</span> ({gitStatus.branch}).
               {activeTab && !activeTab.isDiff
                 ? ` Active buffer: ${activeTab.relativePath}.`
                 : ''}
             </p>
-            <div className="space-y-1 text-[11.5px]">
+            <div className="space-y-1.5 text-[12px] text-[var(--text-2)]">
               <div>• Ask to create, alter, or optimize files — changes reflect directly in Explorer &amp; Monaco</div>
-              <div>• Type <span className="font-mono text-[#CCCCCC]">@</span> to attach workspace files</div>
-              <div>• Run <span className="font-mono text-[#CCCCCC]">/optimize</span>, <span className="font-mono text-[#CCCCCC]">/verify</span>, <span className="font-mono text-[#CCCCCC]">/search</span>, or <span className="font-mono text-[#CCCCCC]">/fix</span></div>
+              <div>• Type <span className="font-mono text-[var(--cobalt-text)]">@</span> to attach workspace files</div>
+              <div>• Run <span className="font-mono text-[var(--cobalt-text)]">/optimize</span>, <span className="font-mono text-[var(--cobalt-text)]">/verify</span>, <span className="font-mono text-[var(--cobalt-text)]">/search</span>, or <span className="font-mono text-[var(--cobalt-text)]">/fix</span></div>
             </div>
           </div>
         ) : (
@@ -1262,7 +1276,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
               if (turn.role === 'user') {
                 return (
                   <div key={turn.id} className="space-y-1">
-                    <div className="rounded border border-[#2A2D34] bg-[#22242A] px-2.5 py-2 text-[12px] text-[#E4E4E7]">
+                    <div className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-secondary)] px-3 py-2 text-[12.5px] text-[var(--text-1)]">
                       {turn.content}
                     </div>
                   </div>
@@ -1271,15 +1285,15 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
 
               const isExpanded = Boolean(expandedSteps[turn.id]);
               return (
-                <div key={turn.id} className="space-y-2 border-b border-[#25272D] pb-3 last:border-0">
+                <div key={turn.id} className="space-y-2 border-b border-[var(--glass-border-subtle)] pb-3 last:border-0">
                   {turn.checklist && turn.checklist.length > 0 && (
-                    <div className="rounded border border-[#2A2D34] bg-[#141518] px-2.5 py-2">
+                    <div className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3 py-2">
                       <button
                         type="button"
                         onClick={() =>
                           setExpandedSteps((p) => ({ ...p, [turn.id]: !p[turn.id] }))
                         }
-                        className="flex w-full items-center justify-between text-[11px] text-[#B4B8C0] hover:text-white"
+                        className="flex w-full items-center justify-between text-[11.5px] text-[var(--text-2)] hover:text-[var(--text-1)]"
                       >
                         <span className="flex items-center gap-1.5">
                           {isExpanded ? (
@@ -1288,16 +1302,16 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                             <ChevronRight className="h-3.5 w-3.5" />
                           )}
                           <span>
-                            Agent Workflow ({turn.checklist.filter((c) => c.status === 'done').length}/
+                            Agent workflow ({turn.checklist.filter((c) => c.status === 'done').length}/
                             {turn.checklist.length})
                           </span>
                         </span>
                         {turn.verificationStatus && (
                           <span
-                            className={`rounded px-1.5 py-0.5 text-[10px] ${
+                            className={`rounded-full px-2 py-0.5 text-[10.5px] font-medium ${
                               turn.verificationStatus === 'Verified'
-                                ? 'bg-emerald-500/15 text-emerald-300'
-                                : 'bg-[#25272D] text-[#8A8F98]'
+                                ? 'border border-[var(--lime-border)] bg-[var(--lime-soft)] text-[var(--lime)]'
+                                : 'bg-[var(--surface-secondary)] text-[var(--text-2)]'
                             }`}
                           >
                             {turn.verificationStatus}
@@ -1307,25 +1321,25 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
 
                       {isExpanded && (
                         <div className="mt-2 space-y-1.5">
-                          <div className="space-y-1 border-l border-[#2A2D34] pl-2.5">
+                          <div className="space-y-1 border-l border-[var(--glass-border-subtle)] pl-2.5">
                             {turn.checklist.map((step, i) => (
-                              <div key={i} className="flex items-center gap-1.5 text-[11px]">
+                              <div key={i} className="flex items-center gap-1.5 text-[11.5px]">
                                 <span
                                   className={`h-1.5 w-1.5 rounded-full ${
                                     step.status === 'done'
-                                      ? 'bg-emerald-400'
+                                      ? 'bg-[var(--lime)]'
                                       : step.status === 'in_progress'
-                                        ? 'animate-pulse bg-[#3B82F6]'
-                                        : 'bg-[#4B5563]'
+                                        ? 'animate-pulse bg-[var(--cobalt-text)]'
+                                        : 'bg-[var(--text-3)]'
                                   }`}
                                 />
                                 <span
                                   className={
                                     step.status === 'in_progress'
-                                      ? 'text-[#E4E4E7]'
+                                      ? 'text-[var(--text-1)]'
                                       : step.status === 'done'
-                                        ? 'text-[#9CA3AF]'
-                                        : 'text-[#6B7280]'
+                                        ? 'text-[var(--text-2)]'
+                                        : 'text-[var(--text-3)]'
                                   }
                                 >
                                   {step.title}
@@ -1339,42 +1353,42 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                               {turn.toolEvents.map((ev, idx) => (
                                 <div
                                   key={`${ev.step}-${ev.tool}-${idx}`}
-                                  className="rounded border border-[#25272D] bg-[#18191C] px-2 py-1 text-[10.5px]"
+                                  className="rounded-[14px] border border-[var(--glass-border-subtle)] bg-[var(--bg-deep)] px-2.5 py-1.5 text-[11px]"
                                 >
                                   <div className="flex items-center justify-between gap-2">
-                                    <span className="flex items-center gap-1.5 font-mono text-[#D4D4D8]">
+                                    <span className="flex items-center gap-1.5 font-mono text-[var(--text-1)]">
                                       {ev.tool === 'run_check' ? (
-                                        <Terminal className="h-3 w-3 text-[#3B82F6]" />
+                                        <Terminal className="h-3 w-3 text-[var(--cobalt-text)]" />
                                       ) : ev.tool === 'search_code' ? (
-                                        <Search className="h-3 w-3 text-[#3B82F6]" />
+                                        <Search className="h-3 w-3 text-[var(--cobalt-text)]" />
                                       ) : (
-                                        <FileCode2 className="h-3 w-3 text-[#3B82F6]" />
+                                        <FileCode2 className="h-3 w-3 text-[var(--cobalt-text)]" />
                                       )}
                                       <span>{ev.tool}</span>
                                       {typeof ev.args?.path === 'string' && (
-                                        <span className="text-[#8A8F98]">{ev.args.path}</span>
+                                        <span className="text-[var(--text-2)]">{ev.args.path}</span>
                                       )}
                                       {typeof ev.args?.query === 'string' && (
-                                        <span className="text-[#8A8F98]">&quot;{ev.args.query}&quot;</span>
+                                        <span className="text-[var(--text-2)]">&quot;{ev.args.query}&quot;</span>
                                       )}
                                       {typeof ev.args?.command === 'string' && (
-                                        <span className="text-[#8A8F98]">{ev.args.command}</span>
+                                        <span className="text-[var(--text-2)]">{ev.args.command}</span>
                                       )}
                                     </span>
                                     <span
                                       className={
                                         ev.ok === undefined
-                                          ? 'text-[#3B82F6]'
+                                          ? 'text-[var(--cobalt-text)]'
                                           : ev.ok
-                                            ? 'text-emerald-400'
-                                            : 'text-amber-300'
+                                            ? 'text-[var(--lime)]'
+                                            : 'text-[var(--text-2)]'
                                       }
                                     >
                                       {ev.ok === undefined ? 'running' : ev.ok ? 'ok' : 'failed'}
                                     </span>
                                   </div>
                                   {ev.thought && (
-                                    <div className="mt-0.5 truncate text-[10px] text-[#7D838D]">
+                                    <div className="mt-0.5 truncate text-[10.5px] text-[var(--text-3)]">
                                       {ev.thought}
                                     </div>
                                   )}
@@ -1384,12 +1398,12 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                           )}
 
                           {turn.criticVerdict && (
-                            <div className="flex items-center justify-between rounded border border-[#25272D] bg-[#18191C] px-2 py-1 text-[10.5px] text-[#9CA3AF]">
-                              <span className="flex items-center gap-1">
-                                <ShieldCheck className="h-3 w-3 text-[#3B82F6]" />
-                                Critic Review: {turn.criticVerdict}
+                            <div className="flex items-center justify-between rounded-[14px] border border-[var(--glass-border-subtle)] bg-[var(--bg-deep)] px-2.5 py-1.5 text-[11px] text-[var(--text-2)]">
+                              <span className="flex items-center gap-1.5">
+                                <ShieldCheck className="h-3 w-3 text-[var(--cobalt-text)]" />
+                                Critic review: {turn.criticVerdict}
                               </span>
-                              {turn.meta && <span className="text-[#6B7280]">{turn.meta}</span>}
+                              {turn.meta && <span className="text-[var(--text-3)]">{turn.meta}</span>}
                             </div>
                           )}
                         </div>
@@ -1404,7 +1418,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                         onClick={() =>
                           setExpandedSteps((p) => ({ ...p, [turn.id]: !p[turn.id] }))
                         }
-                        className="flex items-center gap-1 text-[11px] text-[#8A8F98] hover:text-[#D4D4D8]"
+                        className="flex items-center gap-1 text-[11.5px] text-[var(--text-2)] hover:text-[var(--text-1)]"
                       >
                         {isExpanded ? (
                           <ChevronDown className="h-3.5 w-3.5" />
@@ -1412,10 +1426,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                           <ChevronRight className="h-3.5 w-3.5" />
                         )}
                         <span>{turn.steps.length} step(s)</span>
-                        {turn.meta && <span className="text-[#6B7280]">· {turn.meta}</span>}
+                        {turn.meta && <span className="text-[var(--text-3)]">· {turn.meta}</span>}
                       </button>
                       {isExpanded && (
-                        <div className="mt-1 space-y-0.5 pl-4 text-[11px] text-[#8A8F98]">
+                        <div className="mt-1 space-y-0.5 pl-4 text-[11.5px] text-[var(--text-2)]">
                           {turn.steps.map((s, idx) => (
                             <div key={idx}>{s}</div>
                           ))}
@@ -1432,16 +1446,16 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                       {turn.edits.map((edit, idx) => (
                         <div
                           key={`${edit.relativePath}-${idx}`}
-                          className="flex items-center justify-between gap-2 rounded border border-[#2A2D34] bg-[#141518] px-2.5 py-1.5 text-[11px]"
+                          className="flex items-center justify-between gap-2 rounded-[14px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3 py-1.5 text-[11.5px]"
                         >
                           <button
                             type="button"
                             onClick={() => onOpenFile(`${workspacePath}/${edit.relativePath}`)}
-                            className="flex min-w-0 items-center gap-1.5 text-left text-[#CCCCCC] hover:text-[#3794FF]"
+                            className="flex min-w-0 items-center gap-1.5 text-left text-[var(--text-1)] hover:text-[var(--cobalt-text)]"
                           >
                             <FileTypeIcon name={edit.relativePath.split('/').pop() || edit.relativePath} />
                             <span className="truncate font-mono">{edit.relativePath}</span>
-                            <span className="shrink-0 text-[10px] text-[#7D838D]">
+                            <span className="shrink-0 text-[10.5px] text-[var(--text-3)]">
                               {edit.applied ? 'Applied' : edit.reverted ? 'Reverted' : 'Pending'}
                             </span>
                           </button>
@@ -1449,7 +1463,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                           <div className="flex shrink-0 items-center gap-1.5">
                             <button
                               type="button"
-                              title="View Diff in Monaco"
+                              title="View diff in Monaco"
                               onClick={() =>
                                 onOpenEditDiff(
                                   edit.relativePath,
@@ -1457,7 +1471,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                                   edit.content
                                 )
                               }
-                              className="inline-flex items-center gap-0.5 text-[#8A8F98] hover:text-[#E4E4E7]"
+                              className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
                             >
                               <FileDiff className="h-3 w-3" />
                               <span>Diff</span>
@@ -1467,7 +1481,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                                 type="button"
                                 title="Revert this edit"
                                 onClick={() => handleManualRevertEdit(turn.id, idx)}
-                                className="inline-flex items-center gap-0.5 text-[#8A8F98] hover:text-amber-300"
+                                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
                               >
                                 <RotateCcw className="h-3 w-3" />
                                 <span>Revert</span>
@@ -1476,7 +1490,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleManualApplyEdit(turn.id, idx)}
-                                className="rounded bg-[#2563EB] px-2 py-0.5 text-[10.5px] text-white hover:bg-[#1D4ED8]"
+                                className="lg-btn-cobalt px-2.5 py-0.5 text-[10.5px]"
                               >
                                 Apply
                               </button>
@@ -1502,10 +1516,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                         ]);
                         scrollToBottom();
                       }}
-                      className="inline-flex items-center gap-1.5 rounded bg-[#2563EB] px-2.5 py-1 text-[11px] text-white hover:bg-[#1D4ED8]"
+                      className="lg-btn-cobalt inline-flex items-center gap-1.5 px-3 py-1.5 text-[11.5px]"
                     >
                       <CheckCircle2 className="h-3.5 w-3.5" />
-                      Approve &amp; Run Truth Verifier
+                      Approve &amp; run truth verifier
                     </button>
                   )}
 
@@ -1516,7 +1530,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                           key={rel}
                           type="button"
                           onClick={() => onOpenFile(`${workspacePath}/${rel}`)}
-                          className="inline-flex items-center gap-1.5 rounded border border-[#2B2B2B] bg-[#202022] px-2 py-0.5 text-[11px] text-[#CCCCCC] hover:border-[#0078D4] hover:text-white"
+                          className="inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--text-1)] hover:border-[var(--cobalt-border)] hover:bg-[var(--surface-hover)]"
                         >
                           <FileTypeIcon name={rel.split('/').pop() || rel} />
                           <span>{rel.split('/').pop()}</span>
@@ -1528,7 +1542,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
               );
             })}
             {sending && (
-              <div className="text-[11.5px] text-[#8A8F98]">Generating &amp; applying response...</div>
+              <div className="text-[12px] text-[var(--text-2)]">Generating &amp; applying response...</div>
             )}
           </div>
         )}
@@ -1537,16 +1551,17 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       {/* Scroll-to-Bottom Button */}
       <button
         type="button"
+        aria-label="Scroll chat to bottom"
         onClick={scrollToBottom}
         title="Scroll to bottom"
-        className="absolute right-4 bottom-28 flex h-6 w-6 items-center justify-center rounded-full border border-[#2E323B] bg-[#212328] text-[#8A8F98] hover:text-[#E4E4E7]"
+        className="lg-glass-3 absolute right-4 bottom-28 flex h-7 w-7 items-center justify-center rounded-full text-[var(--text-2)] hover:text-[var(--text-1)]"
       >
-        <ArrowDown className="h-3 w-3" />
+        <ArrowDown className="h-3.5 w-3.5" />
       </button>
 
       {/* Mention / Slash Autocomplete Popovers */}
       {showMentionPicker && (allFiles.length > 0 || extOverview.rules.length > 0 || extOverview.skills.length > 0) && (
-        <div className="mx-2.5 mb-1 max-h-48 overflow-y-auto rounded border border-[#2E323B] bg-[#1F2126] py-1 text-xs shadow-xl">
+        <div className="lg-glass-3 lg-overlay-enter mx-2.5 mb-1.5 max-h-48 overflow-y-auto rounded-[16px] p-1.5 text-xs">
           {extOverview.rules.map((r) => (
             <button
               key={`rule-${r.relativePath}`}
@@ -1558,9 +1573,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                 setInput((prev) => prev.replace(/@$/, `@rule:${r.name} `));
                 setShowMentionPicker(false);
               }}
-              className="flex w-full items-center gap-2 px-2.5 py-1 text-left text-amber-200 hover:bg-[#2A2D34]"
+              className="flex w-full items-center gap-2 rounded-full px-3 py-1 text-left text-[var(--cobalt-text)] hover:bg-[var(--surface-hover)]"
             >
-              <ShieldCheck className="h-3.5 w-3.5 text-amber-400" />
+              <ShieldCheck className="h-3.5 w-3.5 text-[var(--cobalt-text)]" />
               <span className="truncate font-mono text-[11px]">Rule: {r.name}</span>
             </button>
           ))}
@@ -1575,9 +1590,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                 setInput((prev) => prev.replace(/@$/, `@skill:${s.name} `));
                 setShowMentionPicker(false);
               }}
-              className="flex w-full items-center gap-2 px-2.5 py-1 text-left text-emerald-200 hover:bg-[#2A2D34]"
+              className="flex w-full items-center gap-2 rounded-full px-3 py-1 text-left text-[var(--lime)] hover:bg-[var(--surface-hover)]"
             >
-              <Sparkles className="h-3.5 w-3.5 text-emerald-400" />
+              <Sparkles className="h-3.5 w-3.5 text-[var(--lime)]" />
               <span className="truncate font-mono text-[11px]">Skill: {s.name}</span>
             </button>
           ))}
@@ -1592,9 +1607,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                 setInput((prev) => prev.replace(/@$/, `@${f.name} `));
                 setShowMentionPicker(false);
               }}
-              className="flex w-full items-center gap-2 px-2.5 py-1 text-left text-[#CCCCCC] hover:bg-[#2A2D34]"
+              className="flex w-full items-center gap-2 rounded-full px-3 py-1 text-left text-[var(--text-1)] hover:bg-[var(--surface-hover)]"
             >
-              <FileCode2 className="h-3.5 w-3.5 text-[#3B82F6]" />
+              <FileCode2 className="h-3.5 w-3.5 text-[var(--cobalt-text)]" />
               <span className="truncate font-mono text-[11px]">{f.relativePath}</span>
             </button>
           ))}
@@ -1602,7 +1617,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
       )}
 
       {showSlashPicker && (
-        <div className="mx-2.5 mb-1 max-h-52 overflow-y-auto rounded border border-[#2E323B] bg-[#1F2126] py-1 text-xs shadow-xl">
+        <div className="lg-glass-3 lg-overlay-enter mx-2.5 mb-1.5 max-h-52 overflow-y-auto rounded-[16px] p-1.5 text-xs">
           {[
             ...SLASH_COMMANDS,
             ...extOverview.workflows.map((w) => ({
@@ -1617,10 +1632,10 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                 setInput(item.cmd);
                 setShowSlashPicker(false);
               }}
-              className="flex w-full items-center justify-between gap-2 px-2.5 py-1 text-left hover:bg-[#2A2D34]"
+              className="flex w-full items-center justify-between gap-2 rounded-full px-3 py-1.5 text-left hover:bg-[var(--surface-hover)]"
             >
-              <span className="font-mono text-[#3B82F6]">{item.cmd}</span>
-              <span className="truncate text-[11px] text-[#8A8F98]">{item.desc}</span>
+              <span className="font-mono text-[var(--cobalt-text)]">{item.cmd}</span>
+              <span className="truncate text-[11px] text-[var(--text-2)]">{item.desc}</span>
             </button>
           ))}
         </div>
@@ -1628,17 +1643,18 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
 
       {/* Attached Mention Chips */}
       {mentionedFiles.length > 0 && (
-        <div className="flex flex-wrap gap-1 border-t border-[#25272D] px-2.5 pt-1.5">
+        <div className="flex flex-wrap gap-1.5 px-3 pt-1.5">
           {mentionedFiles.map((rel) => (
             <span
               key={rel}
-              className="inline-flex items-center gap-1 rounded border border-[#2E323B] bg-[#1F2126] px-1.5 py-0.5 text-[10.5px] text-[#CCCCCC]"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[11px] text-[var(--text-1)]"
             >
               <span>@{rel.split('/').pop()}</span>
               <button
                 type="button"
+                aria-label={`Remove ${rel}`}
                 onClick={() => setMentionedFiles((p) => p.filter((x) => x !== rel))}
-                className="text-[#7D838D] hover:text-white"
+                className="text-[var(--text-3)] hover:text-[var(--text-1)]"
               >
                 ×
               </button>
@@ -1649,18 +1665,19 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
 
       {/* Attached Media Image Chips */}
       {attachedImages.length > 0 && (
-        <div className="flex flex-wrap gap-1.5 border-t border-[#25272D] px-2.5 pt-1.5">
+        <div className="flex flex-wrap gap-1.5 px-3 pt-1.5">
           {attachedImages.map((img, idx) => (
             <div
               key={`${img.name}-${idx}`}
-              className="inline-flex items-center gap-1 rounded border border-[#2E323B] bg-[#1F2126] p-1 text-[10px] text-[#CCCCCC]"
+              className="inline-flex items-center gap-1.5 rounded-full border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--text-1)]"
             >
-              <img src={img.dataUrl} alt={img.name} className="h-5 w-5 rounded object-cover" />
+              <img src={img.dataUrl} alt={img.name} className="h-4 w-4 rounded-full object-cover" />
               <span className="max-w-[90px] truncate">{img.name}</span>
               <button
                 type="button"
+                aria-label={`Remove ${img.name}`}
                 onClick={() => setAttachedImages((p) => p.filter((_, i) => i !== idx))}
-                className="text-[#7D838D] hover:text-white"
+                className="text-[var(--text-3)] hover:text-[var(--text-1)]"
               >
                 ×
               </button>
@@ -1669,9 +1686,9 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
         </div>
       )}
 
-      {/* Input Composer */}
-      <form onSubmit={handleSubmit} className="border-t border-[#2A2D34] p-2.5">
-        <div className="rounded border border-[#2E323B] bg-[#1F2126] p-2">
+      {/* Floating Glass-3 Composer Pill */}
+      <form onSubmit={handleSubmit} className="p-2.5">
+        <div className="lg-glass-3 rounded-[22px] p-3">
           <textarea
             rows={2}
             value={input}
@@ -1699,7 +1716,7 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
               }
             }}
             placeholder="Ask anything, @ to mention files/rules/skills, / for actions"
-            className="w-full resize-none bg-transparent text-[12px] text-[#E4E4E7] placeholder-[#6B7280] outline-none"
+            className="w-full resize-none bg-transparent text-[13px] text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none"
           />
           <input
             ref={mediaInputRef}
@@ -1719,21 +1736,23 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
               e.target.value = '';
             }}
           />
-          <div className="mt-1.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5">
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
               <button
                 type="button"
+                aria-label="Attach workspace file or rule"
                 onClick={() => setShowMentionPicker((v) => !v)}
                 title="Attach workspace file/rule/skill (@)"
-                className="flex h-5 w-5 items-center justify-center rounded text-[#8A8F98] hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
               >
                 <Plus className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
+                aria-label="Upload image media"
                 onClick={() => mediaInputRef.current?.click()}
                 title="Upload screenshot or image media"
-                className="flex h-5 w-5 items-center justify-center rounded text-[#8A8F98] hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
+                className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
               >
                 <ImagePlus className="h-3.5 w-3.5" />
               </button>
@@ -1744,17 +1763,17 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
                 }
                 title={
                   agentMode === 'agent'
-                    ? 'Agent Mode: autonomous read/search/write/verify tool loop'
+                    ? 'Agent mode: autonomous read/search/write/verify tool loop'
                     : agentMode === 'planning'
-                      ? 'Planning Mode: generate architectural plan & await human approval before writing'
-                      : 'Chat Mode: single-turn response'
+                      ? 'Planning mode: generate architectural plan & await approval'
+                      : 'Chat mode: single-turn response'
                 }
-                className={`rounded border px-1.5 py-0.5 text-[10.5px] ${
+                className={`shrink-0 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition-all ${
                   agentMode === 'agent'
-                    ? 'border-[#3B82F6]/50 bg-[#3B82F6]/10 text-[#93C5FD]'
+                    ? 'bg-[var(--cobalt)] text-[var(--on-cobalt)] shadow-[var(--cobalt-glow)]'
                     : agentMode === 'planning'
-                      ? 'border-amber-500/50 bg-amber-500/10 text-amber-300'
-                      : 'border-[#2E323B] bg-[#18191C] text-[#8A8F98]'
+                      ? 'border border-[var(--lime-border)] bg-[var(--lime-soft)] text-[var(--lime)]'
+                      : 'bg-[var(--surface-secondary)] text-[var(--text-2)]'
                 }`}
               >
                 {agentMode === 'agent' ? 'Agent' : agentMode === 'planning' ? 'Plan' : 'Chat'}
@@ -1762,10 +1781,11 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
               <select
                 value={selectedModelId}
                 onChange={(e) => setSelectedModelId(e.target.value)}
-                className="bg-transparent text-[11px] text-[#8A8F98] outline-none hover:text-[#D4D4D8]"
+                aria-label="Select AI model"
+                className="min-w-0 flex-1 truncate rounded-full bg-transparent px-1.5 py-0.5 text-[11.5px] text-[var(--text-2)] outline-none hover:text-[var(--text-1)]"
               >
                 {modelChoices.map((m) => (
-                  <option key={m.id} value={m.id} className="bg-[#18191C]">
+                  <option key={m.id} value={m.id} className="bg-[var(--bg-deep)] text-[var(--text-1)]">
                     {m.label}
                   </option>
                 ))}
@@ -1774,18 +1794,20 @@ export const AssistantPanel: React.FC<AssistantPanelProps> = ({
             {sending ? (
               <button
                 type="button"
+                aria-label="Stop active run"
                 onClick={stopActiveRun}
                 title="Stop active run"
-                className="flex h-6 w-6 items-center justify-center rounded-full border border-[#3B82F6]/50 bg-[#25272D] text-[#E4E4E7] hover:bg-red-500/20"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--cobalt-border)] bg-[var(--surface-secondary)] text-[var(--text-1)] hover:bg-[var(--surface-hover)]"
               >
                 <Square className="h-3 w-3" />
               </button>
             ) : (
               <button
                 type="submit"
+                aria-label="Send message"
                 disabled={!input.trim()}
                 title="Send"
-                className="flex h-6 w-6 items-center justify-center rounded-full bg-[#2E323B] text-[#E4E4E7] hover:bg-[#3B82F6] disabled:opacity-40"
+                className="lg-btn-cobalt flex h-7 w-7 shrink-0 items-center justify-center disabled:opacity-40"
               >
                 <ArrowUp className="h-3.5 w-3.5" />
               </button>

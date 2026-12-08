@@ -134,56 +134,56 @@ export const OpenAIConnectionCard: React.FC<OpenAIConnectionCardProps> = ({
   };
 
   const statusBadgeClass = status.connected
-    ? 'border-emerald-700/50 bg-emerald-950/40 text-emerald-300'
+    ? 'border-[var(--lime-border)] bg-[var(--lime-soft)] text-[var(--lime)]'
     : connecting || status.status === 'Connecting'
-      ? 'border-amber-700/50 bg-amber-950/40 text-amber-300'
-      : 'border-[#2E323B] bg-[#141518] text-[#9CA3AF]';
+      ? 'border-[var(--cobalt-border)] bg-[var(--cobalt-soft)] text-[var(--cobalt-text)]'
+      : 'border-[var(--glass-border-subtle)] bg-[var(--bg-deep)] text-[var(--text-2)]';
 
   return (
     <div
-      className={`rounded border border-[#2A2D34] bg-[#18191D] text-xs text-[#CCCCCC] ${
-        compact ? 'p-3 space-y-2' : 'p-4 space-y-3'
+      className={`rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] text-xs text-[var(--text-1)] ${
+        compact ? 'p-3 space-y-2.5' : 'p-4 space-y-3'
       }`}
     >
       <div className="flex items-start justify-between gap-2">
         <div className="space-y-0.5">
-          <div className="flex items-center gap-1.5 font-semibold text-[#F4F4F5]">
-            <KeyRound className="h-3.5 w-3.5 text-[#3B82F6]" />
+          <div className="flex items-center gap-1.5 font-semibold text-[var(--text-1)]">
+            <KeyRound className="h-3.5 w-3.5 text-[var(--cobalt-text)]" />
             <span>OpenAI — GPT-4o Mini</span>
           </div>
-          <div className="text-[11px] text-[#8A8F98]">
+          <div className="text-[11.5px] text-[var(--text-2)]">
             Cloud AI · Connection mode: RAM-only credentials
           </div>
         </div>
-        <span className={`rounded border px-2 py-0.5 font-mono text-[10.5px] ${statusBadgeClass}`}>
+        <span className={`rounded-full border px-2.5 py-0.5 font-mono text-[10.5px] ${statusBadgeClass}`}>
           {connecting ? 'Connecting' : status.status}
         </span>
       </div>
 
-      <div className="grid grid-cols-2 gap-1.5 rounded border border-[#25272D] bg-[#131417] p-2 text-[11px]">
+      <div className="grid grid-cols-2 gap-1.5 rounded-[14px] border border-[var(--glass-border-subtle)] bg-[var(--bg-deep)] p-2.5 text-[11px]">
         <div>
-          <span className="text-[#8A8F98]">Provider:</span>{' '}
-          <span className="text-[#E4E4E7]">OpenAI</span>
+          <span className="text-[var(--text-2)]">Provider:</span>{' '}
+          <span className="text-[var(--text-1)]">OpenAI</span>
         </div>
         <div>
-          <span className="text-[#8A8F98]">Model:</span>{' '}
-          <span className="font-mono text-[#E4E4E7]">GPT-4o Mini</span>
+          <span className="text-[var(--text-2)]">Model:</span>{' '}
+          <span className="font-mono text-[var(--text-1)]">GPT-4o Mini</span>
         </div>
         <div>
-          <span className="text-[#8A8F98]">Availability:</span>{' '}
-          <span className={status.model_available ? 'text-emerald-300' : 'text-[#9CA3AF]'}>
+          <span className="text-[var(--text-2)]">Availability:</span>{' '}
+          <span className={status.model_available ? 'text-[var(--lime)]' : 'text-[var(--text-2)]'}>
             {status.model_available ? 'Available' : 'Unavailable'}
           </span>
         </div>
         <div>
-          <span className="text-[#8A8F98]">Storage:</span>{' '}
-          <span className="text-[#93C5FD]">Python backend RAM only</span>
+          <span className="text-[var(--text-2)]">Storage:</span>{' '}
+          <span className="text-[var(--cobalt-text)]">Python backend RAM only</span>
         </div>
       </div>
 
       {status.connected ? (
         <div className="space-y-2">
-          <div className="flex items-center gap-1.5 text-[11px] text-emerald-300">
+          <div className="flex items-center gap-1.5 text-[11.5px] text-[var(--lime)]">
             <CheckCircle2 className="h-3.5 w-3.5" />
             <span>
               Credential stored exclusively in Python backend RAM (never disk, DB, or browser storage).
@@ -194,15 +194,15 @@ export const OpenAIConnectionCard: React.FC<OpenAIConnectionCardProps> = ({
               type="button"
               disabled={testing}
               onClick={handleTest}
-              className="inline-flex items-center gap-1 rounded border border-[#2E323B] bg-[#202127] px-2.5 py-1 text-[11px] text-[#E4E4E7] hover:bg-[#2A2D34] disabled:opacity-50"
+              className="lg-btn-secondary inline-flex items-center gap-1 px-3 py-1 text-[11px] disabled:opacity-50"
             >
-              <ShieldCheck className="h-3 w-3 text-[#3B82F6]" />
-              {testing ? 'Testing...' : 'Test Connection'}
+              <ShieldCheck className="h-3 w-3 text-[var(--cobalt-text)]" />
+              {testing ? 'Testing...' : 'Test connection'}
             </button>
             <button
               type="button"
               onClick={handleDisconnect}
-              className="inline-flex items-center gap-1 rounded border border-rose-800/50 bg-rose-950/30 px-2.5 py-1 text-[11px] text-rose-300 hover:bg-rose-950/60"
+              className="lg-btn-secondary inline-flex items-center gap-1 px-3 py-1 text-[11px] text-[var(--text-1)]"
             >
               <Unplug className="h-3 w-3" />
               Disconnect
@@ -211,7 +211,7 @@ export const OpenAIConnectionCard: React.FC<OpenAIConnectionCardProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="ml-auto text-[11px] text-[#8A8F98] hover:text-white"
+                className="ml-auto rounded-full px-2 py-1 text-[11px] text-[var(--text-2)] hover:text-[var(--text-1)]"
               >
                 Done
               </button>
@@ -220,7 +220,7 @@ export const OpenAIConnectionCard: React.FC<OpenAIConnectionCardProps> = ({
         </div>
       ) : (
         <form onSubmit={handleConnect} autoComplete="off" className="space-y-2">
-          <div className="flex items-center gap-1 rounded border border-[#2E323B] bg-[#121316] px-2 py-1 focus-within:border-[#3B82F6]">
+          <div className="flex items-center gap-1 rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3 py-1 focus-within:border-[var(--cobalt-text)]">
             <input
               type={showKey ? 'text' : 'password'}
               value={apiKeyInput}
@@ -228,13 +228,14 @@ export const OpenAIConnectionCard: React.FC<OpenAIConnectionCardProps> = ({
               placeholder="Paste OpenAI API key (sk-...) — RAM only"
               autoComplete="new-password"
               spellCheck={false}
-              className="min-w-0 flex-1 bg-transparent font-mono text-[11.5px] text-[#E4E4E7] outline-none"
+              className="min-w-0 flex-1 bg-transparent font-mono text-[11.5px] text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none"
             />
             <button
               type="button"
+              aria-label={showKey ? 'Hide key' : 'Show key'}
               onClick={() => setShowKey((v) => !v)}
               title={showKey ? 'Hide key' : 'Show key'}
-              className="p-1 text-[#8A8F98] hover:text-[#E4E4E7]"
+              className="rounded-full p-1 text-[var(--text-2)] hover:text-[var(--text-1)]"
             >
               {showKey ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
             </button>
@@ -243,14 +244,14 @@ export const OpenAIConnectionCard: React.FC<OpenAIConnectionCardProps> = ({
             <button
               type="button"
               onClick={handleCancel}
-              className="rounded border border-[#2E323B] px-2.5 py-1 text-[11px] text-[#9CA3AF] hover:text-white"
+              className="lg-btn-secondary px-3 py-1 text-[11px]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={connecting || !apiKeyInput.trim()}
-              className="inline-flex items-center gap-1 rounded bg-[#2563EB] px-3 py-1 text-[11px] font-medium text-white hover:bg-[#1D4ED8] disabled:opacity-50"
+              className="lg-btn-cobalt inline-flex items-center gap-1 px-3 py-1 text-[11px] disabled:opacity-50"
             >
               {connecting ? <Loader2 className="h-3 w-3 animate-spin" /> : <PlugZap className="h-3 w-3" />}
               {connecting ? 'Validating...' : 'Connect'}
@@ -259,7 +260,7 @@ export const OpenAIConnectionCard: React.FC<OpenAIConnectionCardProps> = ({
               <button
                 type="button"
                 onClick={onClose}
-                className="text-[11px] text-[#8A8F98] hover:text-white"
+                className="rounded-full px-2 py-1 text-[11px] text-[var(--text-2)] hover:text-[var(--text-1)]"
               >
                 Close
               </button>
@@ -269,7 +270,7 @@ export const OpenAIConnectionCard: React.FC<OpenAIConnectionCardProps> = ({
       )}
 
       {(errorMsg || status.error) && (
-        <div className="flex items-start gap-1.5 rounded border border-rose-800/40 bg-rose-950/30 p-2 text-[11px] text-rose-300">
+        <div className="flex items-start gap-1.5 rounded-[14px] border border-[var(--lime-border)] bg-[var(--lime-soft)] p-2.5 text-[11px] text-[var(--lime)]">
           <XCircle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
           <span>{errorMsg || status.error}</span>
         </div>

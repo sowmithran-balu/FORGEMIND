@@ -100,11 +100,11 @@ const MarkdownBlock: React.FC<{ content: string; isError?: boolean }> = ({ conte
   }, [content]);
 
   return (
-    <div className={`space-y-1.5 text-[12.5px] leading-[1.6] ${isError ? 'text-rose-300' : 'text-[#CCCCCC]'}`}>
+    <div className={`space-y-1.5 text-[13px] leading-[1.6] ${isError ? 'text-[var(--lime)]' : 'text-[var(--text-1)]'}`}>
       {parts.map((part, idx) =>
         part.type === 'code' ? (
-          <div key={idx} className="my-2 overflow-hidden rounded border border-[#2B2B2B] bg-[#141416]">
-            <div className="flex items-center justify-between border-b border-[#2B2B2B] px-2.5 py-1 text-[10.5px] text-[#868686]">
+          <div key={idx} className="my-2 overflow-hidden rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--bg-deep)]">
+            <div className="flex items-center justify-between border-b border-[var(--glass-border-subtle)] px-3 py-1.5 text-[11px] text-[var(--text-2)]">
               <span className="font-mono">{part.lang || 'code'}</span>
               <button
                 type="button"
@@ -113,13 +113,13 @@ const MarkdownBlock: React.FC<{ content: string; isError?: boolean }> = ({ conte
                   setCopiedIdx(idx);
                   setTimeout(() => setCopiedIdx(null), 1500);
                 }}
-                className="inline-flex items-center gap-1 hover:text-white"
+                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
               >
-                {copiedIdx === idx ? <Check className="h-3 w-3 text-[#89D185]" /> : <Copy className="h-3 w-3" />}
+                {copiedIdx === idx ? <Check className="h-3 w-3 text-[var(--lime)]" /> : <Copy className="h-3 w-3" />}
                 <span>{copiedIdx === idx ? 'Copied' : 'Copy'}</span>
               </button>
             </div>
-            <pre className="overflow-x-auto p-2.5 font-mono text-[11.5px] text-[#CCCCCC]">
+            <pre className="overflow-x-auto p-3 font-mono text-[11.5px] text-[var(--text-1)]">
               <code>{part.body}</code>
             </pre>
           </div>
@@ -128,14 +128,14 @@ const MarkdownBlock: React.FC<{ content: string; isError?: boolean }> = ({ conte
             {part.body.split(/(`[^`]+`|\*\*[^*]+\*\*)/g).map((tok, i) => {
               if (tok.startsWith('`') && tok.endsWith('`') && tok.length >= 2) {
                 return (
-                  <code key={i} className="rounded bg-[#252526] px-1 py-0.5 font-mono text-[11px] text-[#E5E5E5]">
+                  <code key={i} className="rounded-md bg-[var(--surface-secondary)] px-1.5 py-0.5 font-mono text-[11px] text-[var(--cobalt-text)]">
                     {tok.slice(1, -1)}
                   </code>
                 );
               }
               if (tok.startsWith('**') && tok.endsWith('**') && tok.length >= 4) {
                 return (
-                  <strong key={i} className="font-semibold text-[#FFFFFF]">
+                  <strong key={i} className="font-semibold text-[var(--text-1)]">
                     {tok.slice(2, -2)}
                   </strong>
                 );
@@ -176,7 +176,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
   const [showMentionPicker, setShowMentionPicker] = useState(false);
   const [expandedSteps, setExpandedSteps] = useState<Record<string, boolean>>({});
 
-  const sessionId = useMemo(() => `session-${workspaceName.toLowerCase()}`, [workspaceName]);
+  const sessionId = useMemo(() => `session-${(workspaceName || 'forgemind').toLowerCase()}`, [workspaceName]);
   const scrollRef = useRef<HTMLDivElement>(null);
   const allFiles = useMemo(() => flattenFiles(fileTree), [fileTree]);
 
@@ -534,19 +534,19 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
   };
 
   return (
-    <aside className="relative flex h-full flex-col border-l border-[#2B2B2B] bg-[#181818]">
-      <div className="flex h-[35px] shrink-0 items-center justify-between border-b border-[#2B2B2B] px-3">
-        <span className="truncate text-[12px] font-medium text-[#CCCCCC]">
-          Antigravity Agent
+    <aside className="relative flex h-full flex-col bg-transparent">
+      <div className="flex h-11 shrink-0 items-center justify-between border-b border-[var(--glass-border-subtle)] px-3.5">
+        <span className="lg-panel-title truncate">
+          Antigravity agent
         </span>
-        <div className="flex items-center gap-1 text-[#868686]">
+        <div className="flex items-center gap-1 text-[var(--text-2)]">
           {onSwitchToPythonEngine && (
             <button
               type="button"
               onClick={onSwitchToPythonEngine}
-              className="rounded border border-[#2B2B2B] px-1.5 py-0.5 text-[10px] hover:bg-[#2A2D2E] hover:text-white"
+              className="rounded-full border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2 py-0.5 text-[10.5px] font-medium text-[var(--text-1)] hover:bg-[var(--surface-hover)]"
             >
-              Python Engine
+              Python engine
             </button>
           )}
           <button
@@ -555,68 +555,71 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
               setMessages([]);
               window.agent?.clearSession(sessionId);
             }}
-            title="New Session"
-            className="rounded p-1 hover:bg-[#2A2D2E] hover:text-white"
+            aria-label="New agent session"
+            title="New session"
+            className="rounded-full p-1.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
           >
             <Plus className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={() => setShowKeyModal((v) => !v)}
+            aria-label="Configure Gemini API key"
             title="Configure GEMINI_API_KEY"
-            className="rounded p-1 hover:bg-[#2A2D2E] hover:text-white"
+            className="rounded-full p-1.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
           >
             <KeyRound className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={onClose}
-            title="Close Panel"
-            className="rounded p-1 hover:bg-[#2A2D2E] hover:text-white"
+            aria-label="Close agent panel"
+            title="Close panel"
+            className="rounded-full p-1.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
       </div>
 
-      <div className="flex items-center justify-between border-b border-[#242426] px-3 py-1.5 text-[11px]">
-        <span className="flex items-center gap-1.5 text-[#868686]">
-          <span className={`h-1.5 w-1.5 rounded-full ${configured ? 'bg-[#89D185]' : 'bg-amber-400'}`} />
-          <span>{configured ? 'Gemini SDK ready' : 'Set GEMINI_API_KEY'}</span>
+      <div className="flex items-center justify-between border-b border-[var(--glass-border-subtle)] px-3.5 py-2 text-[11.5px]">
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-[var(--lime-border)] bg-[var(--lime-soft)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--lime)]">
+          <span className={`h-1.5 w-1.5 rounded-full ${configured ? 'bg-[var(--lime)] shadow-[0_0_8px_var(--lime)]' : 'bg-[var(--cobalt-text)]'}`} />
+          <span>{configured ? 'Gemini SDK ready' : 'engine offline (set key)'}</span>
         </span>
         {!configured && (
           <button
             type="button"
             onClick={() => setShowKeyModal(true)}
-            className="text-[#3794FF] hover:underline"
+            className="rounded-full px-2 py-0.5 text-[11px] font-medium text-[var(--cobalt-text)] hover:bg-[var(--surface-hover)]"
           >
-            Add API Key
+            Add API key
           </button>
         )}
       </div>
 
       {showKeyModal && (
-        <form onSubmit={handleSaveApiKey} className="space-y-2 border-b border-[#2B2B2B] bg-[#202022] p-3 text-xs">
-          <div className="font-medium text-[#E5E5E5]">Gemini API Key (.env or RAM)</div>
+        <form onSubmit={handleSaveApiKey} className="space-y-2.5 border-b border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3.5 text-xs">
+          <div className="font-semibold text-[var(--text-1)]">Gemini API key (.env or RAM)</div>
           <input
             type="password"
             value={apiKeyInput}
             onChange={(e) => setApiKeyInput(e.target.value)}
             placeholder="AIza..."
-            className="w-full rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1.5 text-[#CCCCCC] outline-none focus:border-[#0078D4]"
+            className="w-full rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3.5 py-1.5 text-[var(--text-1)] outline-none focus:border-[var(--cobalt-text)]"
           />
           <div className="flex justify-end gap-2">
             <button
               type="button"
               onClick={() => setShowKeyModal(false)}
-              className="rounded border border-[#2B2B2B] px-2.5 py-1 text-[#868686]"
+              className="lg-btn-secondary px-3 py-1 text-[11px]"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={!apiKeyInput.trim()}
-              className="rounded bg-[#0078D4] px-3 py-1 text-white hover:bg-[#1084DD] disabled:opacity-40"
+              className="lg-btn-cobalt px-3 py-1 text-[11px] disabled:opacity-40"
             >
               Save
             </button>
@@ -626,13 +629,13 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
 
       <div ref={scrollRef} className="flex-1 overflow-y-auto px-3.5 py-3">
         {messages.length === 0 ? (
-          <div className="space-y-2 text-[12px] text-[#868686]">
-            <p className="text-[#CCCCCC]">
-              Native <span className="font-mono">@google/genai</span> coding agent in{' '}
-              <span className="text-white">{workspaceName}</span>.
+          <div className="space-y-2 text-[12.5px] text-[var(--text-2)]">
+            <p className="text-[var(--text-1)]">
+              Native <span className="font-mono text-[var(--cobalt-text)]">@google/genai</span> coding agent in{' '}
+              <span className="font-semibold text-[var(--text-1)]">{workspaceName}</span>.
             </p>
             <div>• Sends active file, Monaco selection &amp; <span className="font-mono">@</span> files</div>
-            <div>• Runs workspace-sandboxed tools with Diff Accept / Reject confirmation</div>
+            <div>• Runs workspace-sandboxed tools with diff accept / reject confirmation</div>
           </div>
         ) : (
           <div className="space-y-3.5">
@@ -641,7 +644,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                 return (
                   <div
                     key={msg.id}
-                    className="rounded border border-[#2B2B2B] bg-[#202022] px-2.5 py-2 text-[12px] text-[#E5E5E5]"
+                    className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-secondary)] px-3 py-2 text-[12.5px] text-[var(--text-1)]"
                   >
                     {msg.content}
                   </div>
@@ -649,13 +652,13 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
               }
               const isOpen = Boolean(expandedSteps[msg.id]);
               return (
-                <div key={msg.id} className="space-y-2 border-b border-[#242426] pb-3 last:border-0">
+                <div key={msg.id} className="space-y-2 border-b border-[var(--glass-border-subtle)] pb-3 last:border-0">
                   {msg.steps && msg.steps.length > 0 && (
-                    <div className="rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1.5">
+                    <div className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3 py-2">
                       <button
                         type="button"
                         onClick={() => setExpandedSteps((p) => ({ ...p, [msg.id]: !p[msg.id] }))}
-                        className="flex w-full items-center justify-between text-[11px] text-[#CCCCCC]"
+                        className="flex w-full items-center justify-between text-[11.5px] text-[var(--text-1)]"
                       >
                         <span className="flex items-center gap-1">
                           {isOpen ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
@@ -663,25 +666,25 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                             {msg.steps.filter((s) => s.status === 'done').length}/{msg.steps.length} steps
                           </span>
                         </span>
-                        {msg.model && <span className="font-mono text-[10px] text-[#868686]">{msg.model}</span>}
+                        {msg.model && <span className="font-mono text-[10.5px] text-[var(--text-3)]">{msg.model}</span>}
                       </button>
                       {isOpen && (
                         <div className="mt-1.5 space-y-1">
                           {msg.steps.map((st, idx) => (
                             <div
                               key={idx}
-                              className="flex items-center justify-between rounded bg-[#181818] px-2 py-1 font-mono text-[10.5px]"
+                              className="flex items-center justify-between rounded-[12px] bg-[var(--bg-deep)] px-2.5 py-1 font-mono text-[11px]"
                             >
-                              <span className="truncate text-[#CCCCCC]">
+                              <span className="truncate text-[var(--text-1)]">
                                 {st.step}/{st.maxSteps} · {st.tool}
                               </span>
                               <span
                                 className={
                                   st.status === 'done'
-                                    ? 'text-[#89D185]'
+                                    ? 'text-[var(--lime)]'
                                     : st.status === 'error'
-                                      ? 'text-rose-400'
-                                      : 'text-[#3794FF]'
+                                      ? 'text-[var(--text-2)]'
+                                      : 'text-[var(--cobalt-text)]'
                                 }
                               >
                                 {st.status}
@@ -697,7 +700,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                     msg.approvals.map((ap) => (
                       <div
                         key={ap.approvalId}
-                        className="rounded border border-[#2B2B2B] bg-[#202022] p-2.5 text-xs"
+                        className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3 text-xs"
                       >
                         {ap.kind === 'write_file' ? (
                           <div className="space-y-2">
@@ -711,12 +714,12 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                                     ap.proposedContent || ''
                                   )
                                 }
-                                className="flex min-w-0 items-center gap-1.5 text-left text-[#3794FF] hover:underline"
+                                className="flex min-w-0 items-center gap-1.5 text-left text-[var(--cobalt-text)] hover:underline"
                               >
                                 <FileDiff className="h-3.5 w-3.5 shrink-0" />
                                 <span className="truncate font-mono">{ap.relativePath}</span>
                               </button>
-                              <span className="text-[10.5px] text-[#868686]">
+                              <span className="text-[11px] text-[var(--text-2)]">
                                 {ap.decision ?? 'awaiting diff review'}
                               </span>
                             </div>
@@ -725,7 +728,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleDecision(msg.id, ap.approvalId, true)}
-                                  className="inline-flex items-center gap-1 rounded bg-[#0078D4] px-2.5 py-1 text-[11px] text-white hover:bg-[#1084DD]"
+                                  className="lg-btn-cobalt inline-flex items-center gap-1 px-3 py-1 text-[11px]"
                                 >
                                   <CheckCircle2 className="h-3 w-3" />
                                   Accept
@@ -733,7 +736,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                                 <button
                                   type="button"
                                   onClick={() => handleDecision(msg.id, ap.approvalId, false)}
-                                  className="rounded border border-[#2B2B2B] px-2.5 py-1 text-[11px] text-[#CCCCCC] hover:bg-[#2A2D2E]"
+                                  className="lg-btn-secondary px-3 py-1 text-[11px]"
                                 >
                                   Reject
                                 </button>
@@ -743,25 +746,25 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                         ) : (
                           <div className="space-y-2">
                             <div className="flex items-center justify-between font-mono text-[11px]">
-                              <span className="flex items-center gap-1.5 text-[#E5E5E5]">
-                                <Terminal className="h-3.5 w-3.5 text-[#3794FF]" />
+                              <span className="flex items-center gap-1.5 text-[var(--text-1)]">
+                                <Terminal className="h-3.5 w-3.5 text-[var(--cobalt-text)]" />
                                 {ap.command} {(ap.args || []).join(' ')}
                               </span>
-                              <span className="text-[#868686]">{ap.decision ?? 'confirm run'}</span>
+                              <span className="text-[var(--text-2)]">{ap.decision ?? 'confirm run'}</span>
                             </div>
                             {!ap.decision && (
                               <div className="flex items-center gap-2">
                                 <button
                                   type="button"
                                   onClick={() => handleDecision(msg.id, ap.approvalId, true)}
-                                  className="rounded bg-[#0078D4] px-2.5 py-1 text-[11px] text-white hover:bg-[#1084DD]"
+                                  className="lg-btn-cobalt px-3 py-1 text-[11px]"
                                 >
-                                  Run Command
+                                  Run command
                                 </button>
                                 <button
                                   type="button"
                                   onClick={() => handleDecision(msg.id, ap.approvalId, false)}
-                                  className="rounded border border-[#2B2B2B] px-2.5 py-1 text-[11px] text-[#CCCCCC]"
+                                  className="lg-btn-secondary px-3 py-1 text-[11px]"
                                 >
                                   Reject
                                 </button>
@@ -773,48 +776,48 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                     ))}
 
                   {msg.hybridPlan && msg.hybridPlan.length > 0 && (
-                    <div className="space-y-1.5 rounded border border-[#2B2B2B] bg-[#141416] p-2">
-                      <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[#868686]">
-                        Hybrid Plan ({msg.hybridPlan.length} steps)
+                    <div className="space-y-1.5 rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-2.5">
+                      <div className="lg-section-label">
+                        Hybrid plan ({msg.hybridPlan.length} steps)
                       </div>
                       {msg.hybridPlan.map((ps) => (
-                        <div key={ps.step_id} className="rounded bg-[#181818] px-2 py-1 text-[11px] text-[#CCCCCC]">
-                          <span className="font-mono text-[#3794FF]">{ps.step_id}</span> · {ps.description}
+                        <div key={ps.step_id} className="rounded-[12px] bg-[var(--bg-deep)] px-2.5 py-1 text-[11px] text-[var(--text-1)]">
+                          <span className="font-mono text-[var(--cobalt-text)]">{ps.step_id}</span> · {ps.description}
                         </div>
                       ))}
                     </div>
                   )}
 
                   {msg.hybridCritics && msg.hybridCritics.length > 0 && (
-                    <div className="space-y-1 rounded border border-[#2B2B2B] bg-[#141416] p-2">
-                      <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[#868686]">
-                        Critic Verdicts
+                    <div className="space-y-1 rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-2.5">
+                      <div className="lg-section-label">
+                        Critic verdicts
                       </div>
                       {msg.hybridCritics.map((cv, cIdx) => (
-                        <div key={cIdx} className="rounded bg-[#181818] px-2 py-1 text-[11px]">
+                        <div key={cIdx} className="rounded-[12px] bg-[var(--bg-deep)] px-2.5 py-1 text-[11px]">
                           <div className="flex items-center justify-between font-mono">
-                            <span className="text-[#CCCCCC]">{cv.step_id}</span>
-                            <span className={cv.approved ? 'text-[#89D185]' : 'text-amber-300'}>
-                              {cv.approved ? 'APPROVED' : 'REJECTED'}
+                            <span className="text-[var(--text-1)]">{cv.step_id}</span>
+                            <span className={cv.approved ? 'text-[var(--lime)]' : 'text-[var(--cobalt-text)]'}>
+                              {cv.approved ? 'Approved' : 'Rejected'}
                             </span>
                           </div>
-                          <div className="text-[#9BA1A6]">{cv.reason}</div>
+                          <div className="text-[var(--text-2)]">{cv.reason}</div>
                         </div>
                       ))}
                     </div>
                   )}
 
                   {msg.hybridEvidence && msg.hybridEvidence.length > 0 && (
-                    <div className="space-y-1 rounded border border-[#2B2B2B] bg-[#141416] p-2">
-                      <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[#868686]">
-                        Verifier Evidence
+                    <div className="space-y-1 rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-2.5">
+                      <div className="lg-section-label">
+                        Verifier evidence
                       </div>
                       {msg.hybridEvidence.map((evItem, eIdx) => (
-                        <div key={eIdx} className="rounded bg-[#181818] px-2 py-1 font-mono text-[10.5px]">
+                        <div key={eIdx} className="rounded-[12px] bg-[var(--bg-deep)] px-2.5 py-1 font-mono text-[10.5px]">
                           <div className="flex items-center justify-between gap-2">
-                            <span className="truncate text-[#CCCCCC]">{evItem.command}</span>
-                            <span className={evItem.passed ? 'text-[#89D185]' : 'text-rose-400'}>
-                              {evItem.passed ? 'PASS' : `FAIL (${evItem.exit_code})`}
+                            <span className="truncate text-[var(--text-1)]">{evItem.command}</span>
+                            <span className={evItem.passed ? 'text-[var(--lime)]' : 'text-[var(--text-2)]'}>
+                              {evItem.passed ? 'Pass' : `Fail (${evItem.exit_code})`}
                             </span>
                           </div>
                         </div>
@@ -828,7 +831,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                       return (
                         <div
                           key={`${ha.stepId}-${hIdx}`}
-                          className="space-y-2 rounded border border-[#2B2B2B] bg-[#202022] p-2.5 text-xs"
+                          className="space-y-2 rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3 text-xs"
                         >
                           <div className="flex items-center justify-between gap-2">
                             <button
@@ -842,32 +845,32 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                                   );
                                 }
                               }}
-                              className="flex min-w-0 items-center gap-1.5 text-left text-[#3794FF] hover:underline"
+                              className="flex min-w-0 items-center gap-1.5 text-left text-[var(--cobalt-text)] hover:underline"
                             >
                               <FileDiff className="h-3.5 w-3.5 shrink-0" />
                               <span className="truncate font-mono">
                                 {Object.keys(ha.files).join(', ') || ha.stepId}
                               </span>
                             </button>
-                            <span className="text-[10.5px] text-[#868686]">
+                            <span className="text-[11px] text-[var(--text-2)]">
                               {ha.decision ?? 'awaiting diff review'}
                             </span>
                           </div>
-                          <div className="text-[11px] text-[#CCCCCC]">{ha.summary}</div>
+                          <div className="text-[11.5px] text-[var(--text-1)]">{ha.summary}</div>
                           {!ha.decision && (
                             <div className="flex items-center gap-2">
                               <button
                                 type="button"
                                 onClick={() => handleHybridDecision(msg.id, ha.runId, ha.stepId, true)}
-                                className="inline-flex items-center gap-1 rounded bg-[#0078D4] px-2.5 py-1 text-[11px] text-white hover:bg-[#1084DD]"
+                                className="lg-btn-cobalt inline-flex items-center gap-1 px-3 py-1 text-[11px]"
                               >
                                 <CheckCircle2 className="h-3 w-3" />
-                                Accept Diff
+                                Accept diff
                               </button>
                               <button
                                 type="button"
                                 onClick={() => handleHybridDecision(msg.id, ha.runId, ha.stepId, false)}
-                                className="rounded border border-[#2B2B2B] px-2.5 py-1 text-[11px] text-[#CCCCCC] hover:bg-[#2A2D2E]"
+                                className="lg-btn-secondary px-3 py-1 text-[11px]"
                               >
                                 Reject
                               </button>
@@ -878,25 +881,25 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                     })}
 
                   {msg.phaseLabel && (
-                    <div className="text-[10.5px] font-mono text-[#3794FF]">
+                    <div className="font-mono text-[11px] text-[var(--cobalt-text)]">
                       Loop: {msg.phaseLabel}
                     </div>
                   )}
 
                   {msg.swarmBoard && msg.swarmBoard.length > 0 && (
-                    <div className="space-y-1.5 rounded border border-[#2B2B2B] bg-[#141416] p-2">
-                      <div className="text-[10.5px] font-semibold uppercase tracking-wide text-[#868686]">
-                        Swarm / Multi-Agent Board
+                    <div className="space-y-1.5 rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-2.5">
+                      <div className="lg-section-label">
+                        Swarm / multi-agent board
                       </div>
                       {msg.swarmBoard.map((item) => (
-                        <div key={item.worker} className="rounded bg-[#181818] px-2 py-1.5 text-[11px]">
+                        <div key={item.worker} className="rounded-[12px] bg-[var(--bg-deep)] px-2.5 py-1.5 text-[11px]">
                           <div className="flex items-center justify-between font-mono">
-                            <span className="text-[#3794FF]">@{item.worker}</span>
-                            <span className={item.status === 'done' ? 'text-[#89D185]' : 'text-amber-300'}>
+                            <span className="text-[var(--cobalt-text)]">@{item.worker}</span>
+                            <span className={item.status === 'done' ? 'text-[var(--lime)]' : 'text-[var(--cobalt-text)]'}>
                               {item.status}
                             </span>
                           </div>
-                          <div className="mt-0.5 text-[#CCCCCC]">{item.message}</div>
+                          <div className="mt-0.5 text-[var(--text-1)]">{item.message}</div>
                         </div>
                       ))}
                     </div>
@@ -905,9 +908,9 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                   {msg.screenshots && msg.screenshots.length > 0 && (
                     <div className="space-y-2">
                       {msg.screenshots.map((shot, sIdx) => (
-                        <div key={sIdx} className="overflow-hidden rounded border border-[#2B2B2B] bg-[#141416]">
-                          <div className="border-b border-[#2B2B2B] px-2 py-1 font-mono text-[10px] text-[#868686]">
-                            Browser Capture: {shot.title || shot.url}
+                        <div key={sIdx} className="overflow-hidden rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--bg-deep)]">
+                          <div className="border-b border-[var(--glass-border-subtle)] px-2.5 py-1 font-mono text-[10.5px] text-[var(--text-2)]">
+                            Browser capture: {shot.title || shot.url}
                           </div>
                           <img src={shot.dataUrl} alt={shot.title || shot.url} className="w-full" />
                         </div>
@@ -924,7 +927,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
       </div>
 
       {showMentionPicker && allFiles.length > 0 && (
-        <div className="mx-2.5 mb-1 max-h-36 overflow-y-auto rounded border border-[#2B2B2B] bg-[#202022] py-1 text-xs">
+        <div className="lg-glass-3 lg-overlay-enter mx-2.5 mb-1.5 max-h-36 overflow-y-auto rounded-[16px] p-1.5 text-xs">
           {allFiles.slice(0, 14).map((f) => (
             <button
               key={f.path}
@@ -936,7 +939,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                 setInput((p) => p.replace(/@$/, `@${f.name} `));
                 setShowMentionPicker(false);
               }}
-              className="flex w-full items-center gap-2 px-2.5 py-1 text-left text-[#CCCCCC] hover:bg-[#2A2D2E]"
+              className="flex w-full items-center gap-2 rounded-full px-3 py-1 text-left text-[var(--text-1)] hover:bg-[var(--surface-hover)]"
             >
               <FileTypeIcon name={f.name} />
               <span className="truncate font-mono text-[11px]">{f.relativePath}</span>
@@ -946,30 +949,31 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
       )}
 
       {(activeTab || mentionedFiles.length > 0) && (
-        <div className="flex flex-wrap items-center gap-1 border-t border-[#242426] px-2.5 pt-1.5 text-[10.5px]">
+        <div className="flex flex-wrap items-center gap-1.5 px-3 pt-1.5 text-[11px]">
           {activeTab && !activeTab.isDiff && (
             <button
               type="button"
               onClick={() => onOpenFile(activeTab.path)}
-              className="inline-flex items-center gap-1 rounded border border-[#2B2B2B] bg-[#202022] px-1.5 py-0.5 text-[#CCCCCC]"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[var(--text-1)]"
             >
               <FileTypeIcon name={activeTab.name} />
               <span>{activeTab.name}</span>
               {selectionText && selectionRange && (
-                <span className="text-[#3794FF]">({selectionRange})</span>
+                <span className="text-[var(--cobalt-text)]">({selectionRange})</span>
               )}
             </button>
           )}
           {mentionedFiles.map((rel) => (
             <span
               key={rel}
-              className="inline-flex items-center gap-1 rounded border border-[#2B2B2B] bg-[#202022] px-1.5 py-0.5 text-[#CCCCCC]"
+              className="inline-flex items-center gap-1 rounded-full border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-2.5 py-0.5 text-[var(--text-1)]"
             >
               <span>@{rel.split('/').pop()}</span>
               <button
                 type="button"
+                aria-label={`Remove ${rel}`}
                 onClick={() => setMentionedFiles((p) => p.filter((x) => x !== rel))}
-                className="text-[#868686] hover:text-white"
+                className="text-[var(--text-3)] hover:text-[var(--text-1)]"
               >
                 ×
               </button>
@@ -978,8 +982,8 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
         </div>
       )}
 
-      <form onSubmit={handleSend} className="border-t border-[#2B2B2B] p-2.5">
-        <div className="rounded border border-[#2B2B2B] bg-[#202022] p-2">
+      <form onSubmit={handleSend} className="p-2.5">
+        <div className="lg-glass-3 rounded-[22px] p-3">
           <textarea
             rows={2}
             value={input}
@@ -993,30 +997,35 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
                 handleSend(e);
               }
             }}
-            placeholder="Ask Antigravity Agent, @ to attach files..."
-            className="w-full resize-none bg-transparent text-[12px] text-[#E5E5E5] placeholder-[#6E7681] outline-none"
+            placeholder="Ask Antigravity agent, @ to attach files..."
+            className="w-full resize-none bg-transparent text-[13px] text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none"
           />
-          <div className="mt-1.5 flex items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 min-w-0">
+          <div className="mt-2 flex items-center justify-between gap-2">
+            <div className="flex min-w-0 flex-1 items-center gap-1.5">
+              <span className="shrink-0 rounded-full bg-[var(--cobalt)] px-2.5 py-0.5 text-[11px] font-semibold text-[var(--on-cobalt)] shadow-[var(--cobalt-glow)]">
+                Agent
+              </span>
               <select
                 value={patternMode}
                 onChange={(e) => setPatternMode(e.target.value as AgentPatternMode)}
-                title="Agent Pattern: Single / Orchestrator / Swarm / Boost"
-                className="rounded border border-[#2B2B2B] bg-[#181818] px-1.5 py-0.5 text-[10.5px] text-[#CCCCCC] outline-none"
+                aria-label="Select agent pattern"
+                title="Agent pattern: Single / Orchestrator / Swarm / Boost"
+                className="shrink-0 rounded-full border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-2 py-0.5 text-[11px] text-[var(--text-1)] outline-none"
               >
-                <option value="single">Single</option>
-                <option value="orchestrator">Orchestrator</option>
-                <option value="swarm">Swarm</option>
-                <option value="boost">Boost</option>
-                <option value="hybrid">Hybrid (Verified)</option>
+                <option value="single" className="bg-[var(--bg-deep)]">Single</option>
+                <option value="orchestrator" className="bg-[var(--bg-deep)]">Orchestrator</option>
+                <option value="swarm" className="bg-[var(--bg-deep)]">Swarm</option>
+                <option value="boost" className="bg-[var(--bg-deep)]">Boost</option>
+                <option value="hybrid" className="bg-[var(--bg-deep)]">Hybrid</option>
               </select>
               <select
                 value={model}
                 onChange={(e) => setModel(e.target.value)}
-                className="truncate bg-transparent text-[11px] text-[#868686] outline-none hover:text-[#CCCCCC]"
+                aria-label="Select Gemini model"
+                className="min-w-0 flex-1 truncate bg-transparent text-[11.5px] text-[var(--text-2)] outline-none hover:text-[var(--text-1)]"
               >
                 {GEMINI_MODELS.map((m) => (
-                  <option key={m.id} value={m.id} className="bg-[#181818]">
+                  <option key={m.id} value={m.id} className="bg-[var(--bg-deep)] text-[var(--text-1)]">
                     {m.label}
                   </option>
                 ))}
@@ -1024,7 +1033,7 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
               {extCounts && (extCounts.rules > 0 || extCounts.hooks > 0 || extCounts.mcp > 0) && (
                 <span
                   title="Loaded .agents workspace rules, hooks, and MCP servers"
-                  className="hidden shrink-0 font-mono text-[10px] text-[#6E7681] sm:inline"
+                  className="hidden shrink-0 font-mono text-[10.5px] text-[var(--text-3)] sm:inline"
                 >
                   {extCounts.rules}R/{extCounts.hooks}H/{extCounts.mcp}M
                 </span>
@@ -1033,18 +1042,20 @@ export const AgentPanel: React.FC<AgentPanelProps> = ({
             {sending && activeRequestId ? (
               <button
                 type="button"
+                aria-label="Stop active agent run"
                 onClick={() => window.agent?.stop(activeRequestId)}
                 title="Stop (AbortController)"
-                className="flex h-6 w-6 items-center justify-center rounded-full border border-[#0078D4] bg-[#252526] text-white hover:bg-rose-500/20"
+                className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--cobalt-border)] bg-[var(--surface-secondary)] text-[var(--text-1)] hover:bg-[var(--surface-hover)]"
               >
                 <Square className="h-3 w-3" />
               </button>
             ) : (
               <button
                 type="submit"
+                aria-label="Send message"
                 disabled={!input.trim()}
                 title="Send"
-                className="flex h-6 w-6 items-center justify-center rounded-full bg-[#2B2B2B] text-white hover:bg-[#0078D4] disabled:opacity-40"
+                className="lg-btn-cobalt flex h-7 w-7 shrink-0 items-center justify-center disabled:opacity-40"
               >
                 <ArrowUp className="h-3.5 w-3.5" />
               </button>

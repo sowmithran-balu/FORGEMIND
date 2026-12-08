@@ -245,6 +245,7 @@ async function discoverMcpTools(workspaceRoot) {
   const overview = await getExtensionsOverview(workspaceRoot);
   const tools = [];
   for (const srv of overview.mcpServers) {
+    if (!srv.command) continue;
     const client = getOrStartMcpClient(workspaceRoot, srv.name, srv);
     if (!client.initialized) {
       await client.rpc('initialize', { protocolVersion: '2024-11-05', capabilities: {} });

@@ -54,7 +54,7 @@ export const LeftNavSidebar: React.FC<LeftNavSidebarProps> = ({
     },
     {
       id: 'search',
-      label: 'Search & Project Intelligence (Ctrl+K)',
+      label: 'Search & Project intelligence (Ctrl+K)',
       section: 'project-intelligence',
       matchSections: ['project-intelligence'],
       icon: Search,
@@ -65,42 +65,42 @@ export const LeftNavSidebar: React.FC<LeftNavSidebarProps> = ({
     },
     {
       id: 'source-control',
-      label: 'Source Control & Security',
+      label: 'Source control & security',
       section: 'security-governance',
       matchSections: ['security-governance'],
       icon: GitBranch,
     },
     {
       id: 'run-debug',
-      label: 'Run & Engineering Truth Engine',
+      label: 'Run & Truth engine',
       section: 'truth-engine',
       matchSections: ['truth-engine', 'integrated-terminal'],
       icon: Play,
     },
     {
       id: 'remote',
-      label: 'Remote / Research & Domain Hub',
+      label: 'Research & Domain hub',
       section: 'research-studio',
       matchSections: ['research-studio', 'domain-hub'],
       icon: Monitor,
     },
     {
       id: 'extensions',
-      label: 'Agent Command Center & Memory',
+      label: 'Agent command center & Memory',
       section: 'agent-command-center',
       matchSections: ['agent-command-center', 'memory-center'],
       icon: Blocks,
     },
     {
       id: 'live-preview',
-      label: 'Live App Preview, Projects & Artifacts',
+      label: 'Live preview & artifacts',
       section: 'live-preview',
       matchSections: ['live-preview'],
       icon: Globe,
     },
     {
       id: 'package-hub',
-      label: 'Project Home & Workspace Hub',
+      label: 'Project home',
       section: 'project-home',
       matchSections: ['project-home'],
       icon: Box,
@@ -108,8 +108,11 @@ export const LeftNavSidebar: React.FC<LeftNavSidebarProps> = ({
   ];
 
   return (
-    <aside className="flex w-12 shrink-0 flex-col justify-between border-r border-[#2B2B2B] bg-[#181818] select-none">
-      <div className="flex flex-col py-1">
+    <aside
+      aria-label="Activity bar"
+      className="lg-glass-1 flex w-14 shrink-0 flex-col items-center justify-between rounded-[28px] py-2.5 select-none"
+    >
+      <div className="flex flex-col items-center gap-2">
         {railItems.map((item) => {
           const Icon = item.icon;
           const isActive = item.matchSections.includes(activeSection);
@@ -119,35 +122,33 @@ export const LeftNavSidebar: React.FC<LeftNavSidebarProps> = ({
               key={item.id}
               type="button"
               onClick={() => (item.onAction ? item.onAction() : onSelectSection(item.section))}
+              aria-label={item.label}
               title={item.label}
-              className={`relative flex h-11 w-full items-center justify-center transition-colors ${
-                isActive ? 'text-[#FFFFFF]' : 'text-[#868686] hover:text-[#CCCCCC]'
+              className={`flex h-10 w-10 items-center justify-center rounded-[13px] transition-colors ${
+                isActive
+                  ? 'bg-[var(--cobalt-tile)] text-[var(--cobalt-text)] shadow-[var(--cobalt-glow)]'
+                  : 'bg-[var(--surface-tile)] text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]'
               }`}
             >
-              {isActive && (
-                <span className="absolute top-1.5 bottom-1.5 left-0 w-[2px] bg-[#0078D4]" />
-              )}
-              <Icon className="h-[19px] w-[19px] stroke-[1.5]" />
+              <Icon className="h-[18px] w-[18px]" />
             </button>
           );
         })}
       </div>
 
-      <div className="flex flex-col border-t border-[#2B2B2B] py-1">
+      <div className="flex flex-col items-center border-t border-[var(--glass-border-subtle)] pt-2.5">
         <button
           type="button"
           onClick={() => onSelectSection('settings')}
-          title="Settings & Keyboard Shortcuts"
-          className={`relative flex h-11 w-full items-center justify-center transition-colors ${
+          aria-label="Settings and keyboard shortcuts"
+          title="Settings & keyboard shortcuts"
+          className={`flex h-10 w-10 items-center justify-center rounded-[13px] transition-colors ${
             activeSection === 'settings'
-              ? 'text-[#FFFFFF]'
-              : 'text-[#868686] hover:text-[#CCCCCC]'
+              ? 'bg-[var(--cobalt-tile)] text-[var(--cobalt-text)] shadow-[var(--cobalt-glow)]'
+              : 'bg-[var(--surface-tile)] text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]'
           }`}
         >
-          {activeSection === 'settings' && (
-            <span className="absolute top-1.5 bottom-1.5 left-0 w-[2px] bg-[#0078D4]" />
-          )}
-          <Settings className="h-[19px] w-[19px] stroke-[1.5]" />
+          <Settings className="h-[18px] w-[18px]" />
         </button>
       </div>
     </aside>

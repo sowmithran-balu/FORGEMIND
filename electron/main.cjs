@@ -1,3 +1,4 @@
+const os = require('node:os');
 const fs = require('node:fs');
 const fsp = require('node:fs/promises');
 const path = require('node:path');
@@ -321,22 +322,84 @@ function getUvicornPath() {
   );
 }
 
+let currentMaterialMode = 'auto';
+
+function isWindows11OrNewer() {
+  if (process.platform !== 'win32') return false;
+  const parts = os.release().split('.').map((n) => Number.parseInt(n, 10) || 0);
+  return parts[0] > 10 || (parts[0] === 10 && (parts[2] || 0) >= 22000);
+}
+
+function resolveMaterialSpec(mode = currentMaterialMode) {
+  if (mode === 'solid') {
+    return { className: 'mat-solid', winMaterial: 'none', macVibrancy: null, bgColor: '#030407' };
+  }
+  if (mode === 'css') {
+    return { className: 'mat-css', winMaterial: 'none', macVibrancy: null, bgColor: '#030407' };
+  }
+  if (process.platform === 'darwin') {
+    return { className: 'mat-vibrancy', winMaterial: 'none', macVibrancy: 'under-window', bgColor: '#00000000' };
+  }
+  if (
+    process.platform === 'win32' &&
+    (mode === 'acrylic' || mode === 'mica' || (mode === 'auto' && isWindows11OrNewer()))
+  ) {
+    const winMat = mode === 'mica' ? 'mica' : 'acrylic';
+    return { className: 'mat-acrylic', winMaterial: winMat, macVibrancy: null, bgColor: '#00000000' };
+  }
+  return { className: 'mat-css', winMaterial: 'none', macVibrancy: null, bgColor: '#030407' };
+}
+
+function applyNativeMaterial(win, mode = currentMaterialMode) {
+  const spec = resolveMaterialSpec(mode);
+  if (!win || win.isDestroyed()) return spec;
+  try {
+    if (process.platform === 'win32' && typeof win.setBackgroundMaterial === 'function') {
+      win.setBackgroundMaterial(spec.winMaterial);
+      win.setBackgroundColor(spec.bgColor);
+    } else if (process.platform === 'darwin' && typeof win.setVibrancy === 'function') {
+      win.setVibrancy(spec.macVibrancy);
+    }
+  } catch {
+    return {
+      className: mode === 'solid' ? 'mat-solid' : 'mat-css',
+      winMaterial: 'none',
+      macVibrancy: null,
+      bgColor: '#030407',
+    };
+  }
+  return spec;
+}
+
 function createWindow(options = {}) {
   const isDetachedTerm = Boolean(options.detachedTerminal);
   const isProcExplorer = Boolean(options.processExplorer);
+  const materialSpec = resolveMaterialSpec(currentMaterialMode);
+  const isMacMain = process.platform === 'darwin' && !isProcExplorer && !isDetachedTerm;
   const win = new BrowserWindow({
     width: isProcExplorer ? 760 : isDetachedTerm ? 980 : 1460,
     height: isProcExplorer ? 520 : isDetachedTerm ? 580 : 920,
     minWidth: isProcExplorer ? 620 : isDetachedTerm ? 640 : 1024,
     minHeight: isProcExplorer ? 380 : isDetachedTerm ? 380 : 680,
-    frame: isProcExplorer || isDetachedTerm ? true : false,
+    resizable: true,
+    frame: isProcExplorer || isDetachedTerm ? true : isMacMain ? true : false,
     show: !isSmokeTest,
     title: isProcExplorer
       ? 'FORGEMIND — Process Explorer'
       : isDetachedTerm
       ? 'FORGEMIND — Terminal'
       : 'FORGEMIND',
-    backgroundColor: '#181818',
+    backgroundColor: materialSpec.bgColor,
+    ...(isMacMain
+      ? {
+          titleBarStyle: 'hiddenInset',
+          vibrancy: materialSpec.macVibrancy || undefined,
+          visualEffectState: 'active',
+        }
+      : {}),
+    ...(process.platform === 'win32' && materialSpec.winMaterial !== 'none'
+      ? { backgroundMaterial: materialSpec.winMaterial }
+      : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -441,6 +504,16 @@ function registerIpc() {
   ipcMain.handle('window:setZoomLevel', (e, level) => {
     e.sender.setZoomLevel(Number(level) || 0);
     return e.sender.getZoomLevel();
+  });
+  ipcMain.handle('window:getMaterialClass', () => resolveMaterialSpec(currentMaterialMode).className);
+  ipcMain.handle('window:setMaterial', (_e, material) => {
+    const allowed = ['auto', 'acrylic', 'mica', 'css', 'solid'];
+    currentMaterialMode = allowed.includes(material) ? material : 'auto';
+    let lastSpec = resolveMaterialSpec(currentMaterialMode);
+    for (const win of BrowserWindow.getAllWindows()) {
+      lastSpec = applyNativeMaterial(win, currentMaterialMode);
+    }
+    return { applied: currentMaterialMode, className: lastSpec.className };
   });
   ipcMain.handle('app:exit', () => {
     const anyDirty = Array.from(winDirtyState.values()).some(Boolean);

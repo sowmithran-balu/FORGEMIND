@@ -102,13 +102,13 @@ const MenuDropdown: React.FC<MenuDropdownProps> = ({
       role="menu"
       tabIndex={-1}
       onKeyDown={handleKeyDown}
-      className={`min-w-[296px] rounded-[6px] border border-[#3C3C3C] bg-[#252526] py-1 text-[12.5px] text-[#CCCCCC] shadow-[0_12px_32px_rgba(0,0,0,0.65)] outline-none ${
-        isSubmenu ? 'absolute top-[-4px] left-[calc(100%-4px)] z-[60]' : 'absolute top-full left-0 z-50 mt-0.5'
+      className={`lg-glass-3 lg-overlay-enter min-w-[296px] rounded-[16px] p-1.5 text-[13px] font-medium text-[var(--text-1)] outline-none ${
+        isSubmenu ? 'absolute top-[-4px] left-[calc(100%-4px)] z-[60]' : 'absolute top-full left-0 z-50 mt-1.5'
       }`}
     >
       {items.map((node, idx) => {
         if (node.type === 'separator') {
-          return <div key={node.id} role="separator" className="my-1 border-t border-[#3B3B3B]" />;
+          return <div key={node.id} role="separator" className="my-1 border-t border-[var(--glass-border-subtle)]" />;
         }
 
         if (node.type === 'submenu') {
@@ -127,17 +127,17 @@ const MenuDropdown: React.FC<MenuDropdownProps> = ({
                 e.stopPropagation();
                 setHoveredSubmenuId((prev) => (prev === node.id ? null : node.id));
               }}
-              className={`relative mx-1 flex cursor-pointer items-center justify-between rounded-[4px] px-2 py-1 ${
+              className={`relative flex cursor-pointer items-center justify-between rounded-full px-3 py-1.5 transition-colors ${
                 focusedIndex === idx || openSub
-                  ? 'bg-[#04395E] text-white'
-                  : 'text-[#CCCCCC] hover:bg-[#04395E] hover:text-white'
+                  ? 'bg-[var(--surface-hover)] text-[var(--text-1)]'
+                  : 'text-[var(--text-1)] hover:bg-[var(--surface-hover)]'
               }`}
             >
               <div className="flex items-center gap-2">
                 <span className="inline-block w-3.5 shrink-0" />
                 <span>{node.label}</span>
               </div>
-              <ChevronRight className="h-3.5 w-3.5 opacity-80" />
+              <ChevronRight className="h-3.5 w-3.5 text-[var(--text-2)]" />
               {openSub && (
                 <MenuDropdown
                   items={node.items}
@@ -169,12 +169,12 @@ const MenuDropdown: React.FC<MenuDropdownProps> = ({
                 node.onSelect();
                 onCloseAll();
               }}
-              className={`mx-1 flex w-[calc(100%-8px)] items-center justify-between rounded-[4px] px-2 py-1 text-left ${
+              className={`flex w-full items-center justify-between rounded-full px-3 py-1.5 text-left transition-colors ${
                 disabled
-                  ? 'cursor-default text-[#6B7280]'
+                  ? 'cursor-default text-[var(--text-3)] opacity-60'
                   : focusedIndex === idx
-                  ? 'bg-[#04395E] text-white'
-                  : 'text-[#CCCCCC] hover:bg-[#04395E] hover:text-white'
+                    ? 'bg-[var(--surface-hover)] text-[var(--text-1)]'
+                    : 'text-[var(--text-1)] hover:bg-[var(--surface-hover)]'
               }`}
             >
               <div className="flex min-w-0 items-center gap-2">
@@ -182,7 +182,7 @@ const MenuDropdown: React.FC<MenuDropdownProps> = ({
                 <span className="truncate">{node.label}</span>
               </div>
               {node.shortcut && (
-                <span className="ml-6 shrink-0 font-mono text-[11px] text-[#9CA3AF]">
+                <span className="ml-6 shrink-0 font-mono text-[11px] text-[var(--text-2)]">
                   {node.shortcut}
                 </span>
               )}
@@ -217,24 +217,24 @@ const MenuDropdown: React.FC<MenuDropdownProps> = ({
               void executor.execute(node.commandId, ctx);
               onCloseAll();
             }}
-            className={`mx-1 flex w-[calc(100%-8px)] items-center justify-between rounded-[4px] px-2 py-1 text-left ${
+            className={`flex w-full items-center justify-between rounded-full px-3 py-1.5 text-left transition-colors ${
               !enabled
-                ? 'cursor-default text-[#6B7280]'
+                ? 'cursor-default text-[var(--text-3)] opacity-60'
                 : focusedIndex === idx
-                ? 'bg-[#04395E] text-white'
-                : 'text-[#CCCCCC] hover:bg-[#04395E] hover:text-white'
+                  ? 'bg-[var(--surface-hover)] text-[var(--text-1)]'
+                  : 'text-[var(--text-1)] hover:bg-[var(--surface-hover)]'
             }`}
           >
             <div className="flex min-w-0 items-center gap-2">
               <span className="flex w-3.5 shrink-0 items-center justify-center">
-                {isChecked && <Check className="h-3.5 w-3.5 text-[#CCCCCC]" />}
+                {isChecked && <Check className="h-3.5 w-3.5 text-[var(--lime)]" />}
               </span>
               <span className="truncate">{displayTitle}</span>
             </div>
             {shortcut && (
               <span
                 className={`ml-6 shrink-0 font-mono text-[11px] ${
-                  enabled ? 'text-[#9CA3AF]' : 'text-[#525866]'
+                  enabled ? 'text-[var(--text-2)]' : 'text-[var(--text-3)]'
                 }`}
               >
                 {shortcut}
@@ -292,7 +292,7 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
   return (
     <nav
       ref={barRef}
-      aria-label="IDE Menu Bar"
+      aria-label="IDE menu bar"
       data-focus-zone="menu"
       className="flex items-center gap-0.5"
     >
@@ -308,10 +308,10 @@ export const TopMenuBar: React.FC<TopMenuBarProps> = ({
               onMouseEnter={() => {
                 if (openMenuId !== null) setOpenMenuId(menu.id);
               }}
-              className={`rounded px-1.5 py-0.5 text-[11.5px] transition-colors ${
+              className={`rounded-full px-2.5 py-1 text-[13px] font-medium transition-colors ${
                 isOpen
-                  ? 'bg-[#2A2D34] text-white'
-                  : 'text-[#CCCCCC] hover:bg-[#2A2D34] hover:text-[#E4E4E7]'
+                  ? 'bg-[var(--surface-hover)] text-[var(--text-1)]'
+                  : 'text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]'
               }`}
             >
               {menu.label}

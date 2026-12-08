@@ -77,7 +77,7 @@ const FALLBACK_FILES: Record<string, string> = {
   '/preview/src/components/workbench/MonacoEditorPanel.tsx': `// Browser Preview Buffer — run "npm run dev" for live Electron disk editing.\nexport const MonacoEditorPanel = () => null;\n`,
   '/preview/src/components/workbench/ProjectExplorerPanel.tsx': `// Browser Preview Buffer — run "npm run dev" for live Electron Explorer.\nexport const ProjectExplorerPanel = () => null;\n`,
   '/preview/src/components/workbench/TerminalPanel.tsx': `// Browser Preview Buffer — run "npm run dev" for live PowerShell/CMD terminal.\nexport const TerminalPanel = () => null;\n`,
-  '/preview/src/styles/index.css': `:root {\n  --fm-bg-chrome: #18191c;\n  --fm-bg-editor: #1e1f23;\n  --fm-border: #2a2d34;\n  --fm-accent: #3b82f6;\n}\n`,
+  '/preview/src/styles/index.css': `/* Preview stylesheet uses central Liquid Glass tokens from src/styles/tokens.css */\n`,
   '/preview/package.json': `{\n  "name": "forgemind",\n  "version": "0.1.0",\n  "main": "electron/main.cjs"\n}\n`,
 };
 
@@ -153,6 +153,11 @@ const fallbackBridge: ForgemindBridge = {
     close: async () => {},
     isMaximized: async () => false,
     onMaximizedChange: () => () => {},
+    setMaterial: async (mat) => ({
+      applied: mat === 'solid' ? 'solid' : 'css',
+      className: mat === 'solid' ? 'mat-solid' : 'mat-css',
+    }),
+    getMaterialClass: async () => 'mat-css',
     newWindow: async (opts) => {
       if (typeof window === 'undefined') return { created: false, error: 'Window unavailable' };
       const params = new URLSearchParams();

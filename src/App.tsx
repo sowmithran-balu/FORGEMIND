@@ -105,6 +105,10 @@ const DEFAULT_SETTINGS: ForgeSettings = {
   autoSave: false,
   autoSaveDelayMs: 1200,
   multiCursorModifier: 'alt',
+  glassIntensity: 100,
+  material: 'auto',
+  reduceMotion: false,
+  accentPreset: 'cobalt',
 };
 
 const STARTUP_BUFFER_CANDIDATES = [
@@ -337,6 +341,107 @@ export const App: React.FC = () => {
   );
   const [settings, setSettings] = useState<ForgeSettings>(loadSavedSettings);
   const [queuedPrompt, setQueuedPrompt] = useState<{ text: string; seq: number } | null>(null);
+  const [adaptiveBlurScale, setAdaptiveBlurScale] = useState<number>(1);
+  const lowFpsCountRef = useRef(0);
+  const highFpsCountRef = useRef(0);
+
+  const handleFpsSample = useCallback((fpsValue: number) => {
+    if (fpsValue < 45) {
+      highFpsCountRef.current = 0;
+      lowFpsCountRef.current += 1;
+      if (lowFpsCountRef.current >= 3) {
+        setAdaptiveBlurScale((prev) => (prev > 0.55 ? 0.5 : prev));
+      }
+    } else if (fpsValue >= 55) {
+      lowFpsCountRef.current = 0;
+      highFpsCountRef.current += 1;
+      if (highFpsCountRef.current >= 3) {
+        setAdaptiveBlurScale((prev) => (prev < 1 ? 1 : prev));
+      }
+    } else {
+      lowFpsCountRef.current = 0;
+      highFpsCountRef.current = 0;
+    }
+  }, []);
+
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const root = document.documentElement;
+    const motionQuery = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+    const transparencyQuery = window.matchMedia?.('(prefers-reduced-transparency: reduce)');
+    let activeMaterialClass: string = 'mat-css';
+    let disposed = false;
+
+    const applyDomState = () => {
+      if (disposed) return;
+      const intensity = Math.max(0, Math.min(100, settings.glassIntensity ?? 100)) / 100;
+      const matSetting = settings.material ?? 'auto';
+      const solidRequested =
+        matSetting === 'solid' || Boolean(transparencyQuery?.matches) || intensity === 0;
+      const reduceMotion = Boolean(settings.reduceMotion) || Boolean(motionQuery?.matches);
+
+      root.classList.remove('mat-acrylic', 'mat-vibrancy', 'mat-css', 'mat-solid');
+      if (solidRequested) {
+        root.classList.add('mat-solid');
+        root.style.setProperty('--glass-blur-scale', '0');
+        root.style.setProperty('--glass-alpha-scale', '1');
+      } else {
+        root.classList.add(activeMaterialClass);
+        root.style.setProperty(
+          '--glass-blur-scale',
+          String(Number((intensity * adaptiveBlurScale).toFixed(3)))
+        );
+        const nativeAlphaMul =
+          activeMaterialClass === 'mat-acrylic' || activeMaterialClass === 'mat-vibrancy'
+            ? 0.78
+            : 1;
+        root.style.setProperty(
+          '--glass-alpha-scale',
+          String(Number(((0.45 + 0.55 * intensity) * nativeAlphaMul).toFixed(3)))
+        );
+      }
+
+      root.classList.toggle('reduce-motion', reduceMotion);
+      root.dataset.accent = settings.accentPreset ?? 'cobalt';
+    };
+
+    const syncMaterial = async () => {
+      const matSetting = settings.material ?? 'auto';
+      if (bridge.window.setMaterial) {
+        try {
+          const res = await bridge.window.setMaterial(matSetting);
+          activeMaterialClass = res.className || 'mat-css';
+        } catch {
+          activeMaterialClass = matSetting === 'solid' ? 'mat-solid' : 'mat-css';
+        }
+      } else if (bridge.window.getMaterialClass) {
+        try {
+          activeMaterialClass = await bridge.window.getMaterialClass();
+        } catch {
+          activeMaterialClass = 'mat-css';
+        }
+      } else {
+        activeMaterialClass = matSetting === 'solid' ? 'mat-solid' : 'mat-css';
+      }
+      applyDomState();
+    };
+
+    void syncMaterial();
+    motionQuery?.addEventListener?.('change', applyDomState);
+    transparencyQuery?.addEventListener?.('change', applyDomState);
+    return () => {
+      disposed = true;
+      motionQuery?.removeEventListener?.('change', applyDomState);
+      transparencyQuery?.removeEventListener?.('change', applyDomState);
+    };
+  }, [
+    adaptiveBlurScale,
+    bridge.window,
+    settings.accentPreset,
+    settings.glassIntensity,
+    settings.material,
+    settings.reduceMotion,
+  ]);
 
   const dragStateRef = useRef<{
     target: 'explorer' | 'assistant' | 'terminal' | null;
@@ -464,12 +569,14 @@ export const App: React.FC = () => {
 
   useEffect(() => {
     bridge.workspace.getInitial().then(async (info) => {
-      setWorkspacePath(info.rootPath);
-      setWorkspaceName(info.name);
-      appendLog(`Workspace initialized: ${info.rootPath}`);
-      const tree = await refreshWorkspace(info.rootPath);
-      refreshIntelligence(info.rootPath);
-      refreshDiagnostics(info.rootPath);
+      const safeRoot = info?.rootPath || '';
+      const safeName = info?.name || safeRoot.split(/[\\/]/).filter(Boolean).pop() || 'FORGEMIND';
+      setWorkspacePath(safeRoot);
+      setWorkspaceName(safeName);
+      appendLog(`Workspace initialized: ${safeRoot}`);
+      const tree = await refreshWorkspace(safeRoot);
+      refreshIntelligence(safeRoot);
+      refreshDiagnostics(safeRoot);
 
       const candidateSet = new Set(STARTUP_BUFFER_CANDIDATES);
       const foundPaths = findMatchingTreePaths(tree, candidateSet);
@@ -2894,16 +3001,19 @@ export const App: React.FC = () => {
   }
   if (queryParams?.get('detachedTerminal') === '1') {
     return (
-      <div className="h-screen w-screen bg-[#181818]">
-        <TerminalPanel
-          workspacePath={workspacePath || queryParams.get('workspace') || ''}
-          defaultShell={settings.terminalShell}
-          isDesktop={bridge.isDesktop}
-          outputLogs={outputLogs}
-          diagnostics={diagnostics}
-          fullHeight
-          detachedOnly
-        />
+      <div className="lg-mesh-root h-screen w-screen p-[10px]">
+        <div className="lg-mesh-layer" aria-hidden="true" />
+        <div className="relative z-10 h-full w-full">
+          <TerminalPanel
+            workspacePath={workspacePath || queryParams.get('workspace') || ''}
+            defaultShell={settings.terminalShell}
+            isDesktop={bridge.isDesktop}
+            outputLogs={outputLogs}
+            diagnostics={diagnostics}
+            fullHeight
+            detachedOnly
+          />
+        </div>
       </div>
     );
   }
@@ -2913,8 +3023,10 @@ export const App: React.FC = () => {
   return (
     <div
       style={browserZoomScale !== 1 ? { zoom: browserZoomScale } : undefined}
-      className="flex h-screen w-screen flex-col overflow-hidden bg-[#181818] text-[#CCCCCC]"
+      className="lg-mesh-root relative flex h-screen w-screen flex-col gap-[10px] overflow-hidden p-[10px] text-[var(--text-1)]"
     >
+      <div className="lg-mesh-layer" aria-hidden="true" />
+      <div className="relative z-10 flex min-h-0 flex-1 flex-col gap-[10px] overflow-hidden">
       <TopCommandBar
         workspaceName={workspaceName}
         workspacePath={workspacePath}
@@ -2930,6 +3042,7 @@ export const App: React.FC = () => {
         registry={commandRegistry}
         executor={commandExecutor}
         getContext={getExecutionContext}
+        onFpsSample={handleFpsSample}
         onToggleExplorer={() => setShowExplorer((v) => !v)}
         onToggleTerminal={() => setShowTerminal((v) => !v)}
         onToggleAssistant={() => setShowAssistant((v) => !v)}
@@ -2948,13 +3061,13 @@ export const App: React.FC = () => {
       {fsProvider.isLimitedBrowser && !limitedBannerDismissed && (
         <div
           role="status"
-          className="flex shrink-0 items-center justify-between border-b border-amber-500/30 bg-amber-950/50 px-3 py-1 text-[11.5px] text-amber-200"
+          className="lg-glass-2 flex shrink-0 items-center justify-between rounded-[16px] px-4 py-1.5 text-[12px] text-[var(--text-1)]"
         >
           <span>Limited mode: run the desktop app for full file access</span>
           <button
             type="button"
             onClick={() => setLimitedBannerDismissed(true)}
-            className="rounded px-1.5 py-0.5 text-[11px] hover:bg-amber-900/60"
+            className="rounded-full px-2.5 py-0.5 text-[11px] text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
           >
             Dismiss
           </button>
@@ -2962,9 +3075,9 @@ export const App: React.FC = () => {
       )}
 
       {trustPromptRoot && !workspaceTrusted && (
-        <div className="flex shrink-0 items-center justify-between border-b border-[#0078D4]/40 bg-[#0A2540] px-3 py-1.5 text-[11.5px] text-[#E5E5E5]">
+        <div className="lg-glass-2 flex shrink-0 items-center justify-between rounded-[16px] border-[var(--cobalt-border)] px-4 py-2 text-[12px] text-[var(--text-1)]">
           <span>
-            Workspace Trust: Do you trust the authors of <strong className="font-semibold">{trustPromptRoot.name}</strong>? Untrusted folders run in Restricted Mode (no automatic scripts/tasks).
+            Workspace trust: do you trust the authors of <strong className="font-semibold">{trustPromptRoot.name}</strong>? Untrusted folders run in restricted mode.
           </span>
           <div className="flex items-center gap-2">
             <button
@@ -2975,33 +3088,33 @@ export const App: React.FC = () => {
                 setTrustPromptRoot(null);
                 appendLog(`Trusted workspace: ${trustPromptRoot.rootPath}`);
               }}
-              className="rounded bg-[#0078D4] px-2.5 py-0.5 text-[11px] font-medium text-white hover:bg-[#1084DD]"
+              className="lg-btn-cobalt px-3 py-1 text-[11px]"
             >
-              Trust Folder
+              Trust folder
             </button>
             <button
               type="button"
               onClick={() => setTrustPromptRoot(null)}
-              className="rounded border border-[#3C3C3C] px-2.5 py-0.5 text-[11px] text-[#CCCCCC] hover:bg-[#2A2D34]"
+              className="lg-btn-secondary px-3 py-1 text-[11px]"
             >
-              Restricted Mode
+              Restricted mode
             </button>
           </div>
         </div>
       )}
 
       {activeTab && externalConflictPaths[activeTab.path] && (
-        <div className="flex shrink-0 items-center justify-between border-b border-rose-500/40 bg-rose-950/60 px-3 py-1 text-[11.5px] text-rose-100">
+        <div className="lg-glass-2 flex shrink-0 items-center justify-between rounded-[16px] px-4 py-1.5 text-[12px] text-[var(--text-1)]">
           <span>
-            Conflict: <span className="font-mono">{activeTab.name}</span> was modified externally on disk while you have unsaved edits.
+            Conflict: <span className="font-mono text-[var(--cobalt-text)]">{activeTab.name}</span> was modified externally on disk while you have unsaved edits.
           </span>
           <div className="flex items-center gap-2">
             <button
               type="button"
               onClick={() => void handlersRef.current?.revertActiveFile()}
-              className="rounded bg-rose-700 px-2 py-0.5 text-[11px] text-white hover:bg-rose-600"
+              className="lg-btn-cobalt px-3 py-0.5 text-[11px]"
             >
-              Reload from Disk
+              Reload from disk
             </button>
             <button
               type="button"
@@ -3012,9 +3125,9 @@ export const App: React.FC = () => {
                   return next;
                 });
               }}
-              className="rounded border border-rose-400/40 px-2 py-0.5 text-[11px] text-rose-100 hover:bg-rose-900/50"
+              className="lg-btn-secondary px-3 py-0.5 text-[11px]"
             >
-              Keep My Changes
+              Keep my changes
             </button>
           </div>
         </div>
@@ -3022,40 +3135,51 @@ export const App: React.FC = () => {
 
       <div className="flex min-h-0 flex-1 overflow-hidden">
         {!zenMode && (
-          <LeftNavSidebar
-            activeSection={activeSection}
-            showExplorer={showExplorer}
-            onSelectSection={setActiveSection}
-            onToggleExplorer={() => setShowExplorer((v) => !v)}
-            onOpenSearch={() => {
-              setPaletteMode('files');
-              setCommandPaletteOpen(true);
-            }}
-          />
+          <div className="mr-[10px] flex shrink-0">
+            <LeftNavSidebar
+              activeSection={activeSection}
+              showExplorer={showExplorer}
+              onSelectSection={setActiveSection}
+              onToggleExplorer={() => setShowExplorer((v) => !v)}
+              onOpenSearch={() => {
+                setPaletteMode('files');
+                setCommandPaletteOpen(true);
+              }}
+            />
+          </div>
         )}
 
         {showExplorer && activeSection !== 'file-explorer' && (
           <>
-            <div style={{ width: explorerWidth }} className="flex h-full shrink-0 flex-col border-r border-[#2B2B2B]">
-              <div className="flex h-7 shrink-0 items-center border-b border-[#2B2B2B] bg-[#181818] px-2 text-[10.5px] font-medium uppercase tracking-wider select-none">
-                <button
-                  type="button"
-                  onClick={() => setLeftSidebarMode('explorer')}
-                  className={`rounded px-2 py-0.5 ${
-                    leftSidebarMode === 'explorer' ? 'bg-[#262930] text-white' : 'text-[#868686] hover:text-[#CCCCCC]'
-                  }`}
-                >
-                  Explorer
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setLeftSidebarMode('run-debug')}
-                  className={`ml-1 rounded px-2 py-0.5 ${
-                    leftSidebarMode === 'run-debug' ? 'bg-[#262930] text-white' : 'text-[#868686] hover:text-[#CCCCCC]'
-                  }`}
-                >
-                  Run & Debug
-                </button>
+            <div
+              style={{ width: explorerWidth }}
+              className="lg-glass-1 flex h-full shrink-0 flex-col overflow-hidden rounded-[20px]"
+            >
+              <div className="flex shrink-0 items-center px-2.5 pt-2.5 pb-2 select-none">
+                <div className="flex w-full items-center rounded-full bg-[var(--surface-segment)] p-[3px]">
+                  <button
+                    type="button"
+                    onClick={() => setLeftSidebarMode('explorer')}
+                    className={`flex-1 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+                      leftSidebarMode === 'explorer'
+                        ? 'bg-[var(--surface-segment-active)] text-[var(--text-1)] shadow-[var(--glass-shadow-segment)]'
+                        : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
+                    }`}
+                  >
+                    Explorer
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setLeftSidebarMode('run-debug')}
+                    className={`flex-1 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
+                      leftSidebarMode === 'run-debug'
+                        ? 'bg-[var(--surface-segment-active)] text-[var(--text-1)] shadow-[var(--glass-shadow-segment)]'
+                        : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
+                    }`}
+                  >
+                    Run &amp; Debug
+                  </button>
+                </div>
               </div>
               <div className="min-h-0 flex-1 overflow-hidden">
                 {leftSidebarMode === 'run-debug' ? (
@@ -3102,9 +3226,11 @@ export const App: React.FC = () => {
             </div>
             <div
               onMouseDown={(e) => startResize('explorer', e, explorerWidth)}
-              className="w-[2px] shrink-0 cursor-col-resize bg-transparent transition hover:bg-[#3B82F6]/60"
+              className="group flex w-[10px] shrink-0 cursor-col-resize items-center justify-center bg-transparent"
               title="Drag to resize Explorer"
-            />
+            >
+              <span className="h-14 w-[3px] rounded-full bg-transparent transition-colors group-hover:bg-[var(--cobalt-text)]" />
+            </div>
           </>
         )}
 
@@ -3246,10 +3372,10 @@ export const App: React.FC = () => {
             )}
 
             {activeSection === 'file-explorer' && (
-              <div className="flex h-full flex-col bg-[#1F1F1F]">
+              <div className="lg-glass-1 flex h-full flex-col overflow-hidden rounded-[20px]">
                 <SectionHeader
-                  title="File Explorer"
-                  subtitle="Workspace directory tree, Search, Outline Symbols, Timeline, and file operations."
+                  title="File explorer"
+                  subtitle="Workspace directory tree, Search, Outline symbols, Timeline, and file operations."
                   maturity="live"
                 />
                 <div className="min-h-0 flex-1">
@@ -3274,9 +3400,9 @@ export const App: React.FC = () => {
             )}
 
             {activeSection === 'integrated-terminal' && (
-              <div className="flex h-full flex-col bg-[#18191C]">
+              <div className="lg-panel-solid flex h-full flex-col overflow-hidden rounded-[20px]">
                 <SectionHeader
-                  title="Integrated Terminal"
+                  title="Integrated terminal"
                   subtitle="Multi-session PowerShell & CMD workspace runtime."
                   maturity="live"
                 />
@@ -3411,9 +3537,11 @@ export const App: React.FC = () => {
             <>
               <div
                 onMouseDown={(e) => startResize('terminal', e, terminalHeight)}
-                className="h-[2px] shrink-0 cursor-row-resize border-t border-[#2A2D34] bg-transparent transition hover:bg-[#3B82F6]/60"
+                className="group flex h-[10px] shrink-0 cursor-row-resize items-center justify-center bg-transparent"
                 title="Drag to resize Terminal"
-              />
+              >
+                <span className="h-[3px] w-16 rounded-full bg-transparent transition-colors group-hover:bg-[var(--cobalt-text)]" />
+              </div>
               <div style={{ height: terminalHeight }} className="shrink-0">
                 <TerminalPanel
                   workspacePath={workspacePath}
@@ -3449,10 +3577,15 @@ export const App: React.FC = () => {
           <>
             <div
               onMouseDown={(e) => startResize('assistant', e, assistantWidth)}
-              className="w-[2px] shrink-0 cursor-col-resize bg-transparent transition hover:bg-[#3B82F6]/60"
+              className="group flex w-[10px] shrink-0 cursor-col-resize items-center justify-center bg-transparent"
               title="Drag to resize Forgemind Engine"
-            />
-            <div style={{ width: assistantWidth }} className="h-full shrink-0">
+            >
+              <span className="h-14 w-[3px] rounded-full bg-transparent transition-colors group-hover:bg-[var(--cobalt-text)]" />
+            </div>
+            <div
+              style={{ width: assistantWidth }}
+              className="lg-glass-2 h-full shrink-0 overflow-hidden rounded-[20px]"
+            >
               {assistantRuntime === 'native' && window.agent ? (
                 <AgentPanel
                   workspacePath={workspacePath}
@@ -3599,6 +3732,7 @@ export const App: React.FC = () => {
         onOpenTruthEngine={() => setActiveSection('truth-engine')}
         onOpenSettings={() => setActiveSection('settings')}
       />
+      </div>
 
       <CommandPalette
         open={commandPaletteOpen}
@@ -3649,12 +3783,12 @@ export const App: React.FC = () => {
         <div
           data-focus-zone="palette"
           data-testid="mru-switcher"
-          className="fixed inset-0 z-50 flex items-start justify-center bg-black/40 pt-16"
+          className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 pt-16"
           onMouseDown={() => setMruSwitcherOpen(false)}
         >
-          <div className="w-full max-w-md rounded-md border border-[#3C3C3C] bg-[#252526] py-1.5 shadow-2xl">
-            <div className="border-b border-[#333333] px-3 py-1 text-[11px] font-medium text-[#9CA3AF]">
-              Recently Used Editors (release Ctrl to open)
+          <div className="lg-glass-3 lg-overlay-enter w-full max-w-md rounded-[20px] p-2">
+            <div className="border-b border-[var(--glass-border-subtle)] px-3 py-1.5 text-[12px] font-semibold text-[var(--text-2)]">
+              Recently used editors (release Ctrl to open)
             </div>
             {(() => {
               const pool =
@@ -3672,12 +3806,14 @@ export const App: React.FC = () => {
                       setMruSwitcherOpen(false);
                       activateTabWithHistory(t.path);
                     }}
-                    className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-xs ${
-                      idx === mruSwitcherIndex ? 'bg-[#04395E] text-white' : 'text-[#CCCCCC]'
+                    className={`mt-1 flex w-full items-center justify-between rounded-full px-3.5 py-2 text-left text-[13px] font-medium transition-colors ${
+                      idx === mruSwitcherIndex
+                        ? 'bg-[var(--cobalt)] text-[var(--on-cobalt)]'
+                        : 'text-[var(--text-1)] hover:bg-[var(--surface-hover)]'
                     }`}
                   >
                     <span className="truncate font-medium">{t.name}</span>
-                    <span className="truncate font-mono text-[10.5px] text-[#868686]">
+                    <span className="truncate font-mono text-[11px] text-[var(--text-2)]">
                       {t.relativePath}
                     </span>
                   </button>
@@ -3692,7 +3828,7 @@ export const App: React.FC = () => {
       {newFileModalOpen && (
         <div
           data-focus-zone="dialog"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
           onMouseDown={() => setNewFileModalOpen(false)}
         >
           <form
@@ -3701,10 +3837,10 @@ export const App: React.FC = () => {
               e.preventDefault();
               void handleCreateNamedFile(newFileName);
             }}
-            className="w-full max-w-md rounded-md border border-[#3C3C3C] bg-[#202022] p-4 shadow-2xl"
+            className="lg-glass-3 lg-overlay-enter w-full max-w-md rounded-[20px] p-5"
           >
-            <h3 className="text-sm font-medium text-[#E5E5E5]">New File in Workspace</h3>
-            <p className="mt-1 text-xs text-[#868686]">
+            <h3 className="lg-panel-title">New file in workspace</h3>
+            <p className="mt-1 text-[12.5px] text-[var(--text-2)]">
               Relative path inside {workspaceName} (e.g. src/utils/helper.ts)
             </p>
             <input
@@ -3715,22 +3851,22 @@ export const App: React.FC = () => {
                 setNewFileError(null);
               }}
               placeholder="path/to/file.ts"
-              className="mt-3 w-full rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1.5 text-xs text-[#E5E5E5] outline-none focus:border-[#0078D4]"
+              className="mt-3.5 w-full rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3.5 py-2 text-[13px] text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none focus:border-[var(--cobalt-text)]"
             />
-            {newFileError && <div className="mt-1.5 text-xs text-rose-400">{newFileError}</div>}
+            {newFileError && <div className="mt-2 text-xs text-[var(--lime)]">{newFileError}</div>}
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setNewFileModalOpen(false)}
-                className="rounded border border-[#2B2B2B] px-3 py-1 text-xs text-[#CCCCCC] hover:bg-[#2A2D34]"
+                className="lg-btn-secondary px-4 py-1.5 text-xs"
               >
                 Cancel
               </button>
               <button
                 type="submit"
-                className="rounded bg-[#0078D4] px-3 py-1 text-xs font-medium text-white hover:bg-[#1084DD]"
+                className="lg-btn-cobalt px-4 py-1.5 text-xs"
               >
-                Create File
+                Create file
               </button>
             </div>
           </form>
@@ -3741,18 +3877,18 @@ export const App: React.FC = () => {
       {profileModalOpen && (
         <div
           data-focus-zone="dialog"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
           onMouseDown={() => setProfileModalOpen(false)}
         >
           <div
             onMouseDown={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-md border border-[#3C3C3C] bg-[#202022] p-4 shadow-2xl"
+            className="lg-glass-3 lg-overlay-enter w-full max-w-md rounded-[20px] p-5"
           >
-            <h3 className="text-sm font-medium text-[#E5E5E5]">IDE Profiles & New Window</h3>
-            <p className="mt-1 text-xs text-[#868686]">
+            <h3 className="lg-panel-title">IDE profiles &amp; new window</h3>
+            <p className="mt-1 text-[12.5px] text-[var(--text-2)]">
               Select a profile to open in a new window or create a custom profile.
             </p>
-            <div className="mt-3 space-y-1.5">
+            <div className="mt-3.5 space-y-2">
               {profiles.map((prof) => (
                 <button
                   key={prof.id}
@@ -3761,13 +3897,13 @@ export const App: React.FC = () => {
                     setProfileModalOpen(false);
                     void handlersRef.current?.newWindow(prof.id);
                   }}
-                  className="flex w-full items-center justify-between rounded border border-[#2B2B2B] bg-[#18181A] px-3 py-2 text-left text-xs hover:border-[#0078D4]"
+                  className="flex w-full items-center justify-between rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-left text-xs transition-colors hover:border-[var(--cobalt-border)] hover:bg-[var(--surface-hover)]"
                 >
                   <div>
-                    <div className="font-medium text-[#E5E5E5]">{prof.name}</div>
-                    <div className="text-[11px] text-[#868686]">{prof.description}</div>
+                    <div className="font-semibold text-[var(--text-1)]">{prof.name}</div>
+                    <div className="text-[11.5px] text-[var(--text-2)]">{prof.description}</div>
                   </div>
-                  <span className="text-[11px] text-[#3794FF]">Open</span>
+                  <span className="text-[11.5px] font-medium text-[var(--cobalt-text)]">Open</span>
                 </button>
               ))}
             </div>
@@ -3783,23 +3919,23 @@ export const App: React.FC = () => {
                   setProfileError(err instanceof Error ? err.message : String(err));
                 }
               }}
-              className="mt-3 flex gap-2 border-t border-[#2B2B2B] pt-3"
+              className="mt-3.5 flex gap-2 border-t border-[var(--glass-border-subtle)] pt-3.5"
             >
               <input
                 value={newProfileName}
                 onChange={(e) => setNewProfileName(e.target.value)}
                 placeholder="New profile name..."
-                className="flex-1 rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1 text-xs text-[#E5E5E5] outline-none focus:border-[#0078D4]"
+                className="flex-1 rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3.5 py-1.5 text-xs text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none focus:border-[var(--cobalt-text)]"
               />
               <button
                 type="submit"
                 disabled={!newProfileName.trim()}
-                className="rounded bg-[#2563EB] px-3 py-1 text-xs text-white hover:bg-[#1D4ED8] disabled:opacity-50"
+                className="lg-btn-cobalt px-4 py-1.5 text-xs disabled:opacity-50"
               >
                 Create
               </button>
             </form>
-            {profileError && <div className="mt-1.5 text-xs text-rose-400">{profileError}</div>}
+            {profileError && <div className="mt-2 text-xs text-[var(--lime)]">{profileError}</div>}
           </div>
         </div>
       )}
@@ -3808,7 +3944,7 @@ export const App: React.FC = () => {
       {conditionalBpModalOpen && activeTab && (
         <div
           data-focus-zone="dialog"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
           onMouseDown={() => setConditionalBpModalOpen(false)}
         >
           <form
@@ -3825,10 +3961,10 @@ export const App: React.FC = () => {
               );
               setConditionalBpModalOpen(false);
             }}
-            className="w-full max-w-md rounded-md border border-[#3C3C3C] bg-[#202022] p-4 shadow-2xl"
+            className="lg-glass-3 lg-overlay-enter w-full max-w-md rounded-[20px] p-5"
           >
-            <h3 className="text-sm font-medium text-[#E5E5E5]">Add Conditional Breakpoint</h3>
-            <p className="mt-1 text-xs text-[#868686]">
+            <h3 className="lg-panel-title">Add conditional breakpoint</h3>
+            <p className="mt-1 text-[12.5px] text-[var(--text-2)]">
               File: {activeTab.name} · Line {activeTab.cursorLine}
             </p>
             <input
@@ -3836,22 +3972,22 @@ export const App: React.FC = () => {
               value={conditionalBpExpr}
               onChange={(e) => setConditionalBpExpr(e.target.value)}
               placeholder="Condition expression (e.g. count > 10)"
-              className="mt-3 w-full rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1.5 font-mono text-xs text-[#E5E5E5] outline-none focus:border-[#0078D4]"
+              className="mt-3.5 w-full rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3.5 py-2 font-mono text-xs text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none focus:border-[var(--cobalt-text)]"
             />
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setConditionalBpModalOpen(false)}
-                className="rounded border border-[#2B2B2B] px-3 py-1 text-xs text-[#CCCCCC] hover:bg-[#2A2D34]"
+                className="lg-btn-secondary px-4 py-1.5 text-xs"
               >
                 Cancel
               </button>
               <button
                 type="submit"
                 disabled={!conditionalBpExpr.trim()}
-                className="rounded bg-[#0078D4] px-3 py-1 text-xs font-medium text-white disabled:opacity-50"
+                className="lg-btn-cobalt px-4 py-1.5 text-xs disabled:opacity-50"
               >
-                Set Breakpoint
+                Set breakpoint
               </button>
             </div>
           </form>
@@ -3862,20 +3998,20 @@ export const App: React.FC = () => {
       {unsavedCloseTab && (
         <div
           data-focus-zone="dialog"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
           onMouseDown={() => setUnsavedCloseTab(null)}
         >
           <div
             role="dialog"
             aria-label="Unsaved Changes"
             onMouseDown={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-md border border-[#3C3C3C] bg-[#202022] p-4 shadow-2xl"
+            className="lg-glass-3 lg-overlay-enter w-full max-w-md rounded-[20px] p-5"
           >
-            <h3 className="text-sm font-medium text-[#E5E5E5]">
+            <h3 className="lg-panel-title">
               Do you want to save the changes made to {unsavedCloseTab.name}?
             </h3>
-            <p className="mt-1 text-xs text-[#868686]">
-              Your changes will be lost if you don't save them.
+            <p className="mt-1.5 text-[12.5px] text-[var(--text-2)]">
+              Your changes will be lost if you don&apos;t save them.
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <button
@@ -3885,14 +4021,14 @@ export const App: React.FC = () => {
                   setUnsavedCloseTab(null);
                   handleCloseTab(p);
                 }}
-                className="rounded border border-[#2B2B2B] px-3 py-1 text-xs text-[#CCCCCC] hover:bg-[#2A2D34]"
+                className="lg-btn-secondary px-3.5 py-1.5 text-xs"
               >
-                Don't Save
+                Don&apos;t save
               </button>
               <button
                 type="button"
                 onClick={() => setUnsavedCloseTab(null)}
-                className="rounded border border-[#2B2B2B] px-3 py-1 text-xs text-[#CCCCCC] hover:bg-[#2A2D34]"
+                className="lg-btn-secondary px-3.5 py-1.5 text-xs"
               >
                 Cancel
               </button>
@@ -3904,7 +4040,7 @@ export const App: React.FC = () => {
                   const saved = await handleSaveTab(p);
                   if (saved) handleCloseTab(p);
                 }}
-                className="rounded bg-[#0078D4] px-3 py-1 text-xs font-medium text-white hover:bg-[#1084DD]"
+                className="lg-btn-cobalt px-4 py-1.5 text-xs"
               >
                 Save
               </button>
@@ -3917,19 +4053,19 @@ export const App: React.FC = () => {
       {conflictModal && (
         <div
           data-focus-zone="dialog"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
           onMouseDown={() => setConflictModal(null)}
         >
           <div
             role="dialog"
             aria-label="File Modified on Disk"
             onMouseDown={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-md border border-[#3C3C3C] bg-[#202022] p-4 shadow-2xl"
+            className="lg-glass-3 lg-overlay-enter w-full max-w-md rounded-[20px] p-5"
           >
-            <h3 className="text-sm font-medium text-[#E5E5E5]">
-              Failed to save &apos;{conflictModal.tab.name}&apos;: Newer content on disk
+            <h3 className="lg-panel-title">
+              Failed to save &apos;{conflictModal.tab.name}&apos;: newer content on disk
             </h3>
-            <p className="mt-1 text-xs text-[#9CA3AF]">
+            <p className="mt-1.5 text-[12.5px] text-[var(--text-2)]">
               The file has been modified externally since you opened it. Choose whether to overwrite disk changes, compare differences, or cancel.
             </p>
             <div className="mt-4 flex flex-wrap justify-end gap-2">
@@ -3941,7 +4077,7 @@ export const App: React.FC = () => {
                     setConflictModal(null);
                     handleOpenEditDiff(m.tab.relativePath, m.diskContent || '', m.tab.content);
                   }}
-                  className="rounded border border-[#2B2B2B] px-3 py-1 text-xs text-[#CCCCCC] hover:bg-[#2A2D34]"
+                  className="lg-btn-secondary px-3.5 py-1.5 text-xs"
                 >
                   Compare
                 </button>
@@ -3949,7 +4085,7 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setConflictModal(null)}
-                className="rounded border border-[#2B2B2B] px-3 py-1 text-xs text-[#CCCCCC] hover:bg-[#2A2D34]"
+                className="lg-btn-secondary px-3.5 py-1.5 text-xs"
               >
                 Cancel
               </button>
@@ -3960,7 +4096,7 @@ export const App: React.FC = () => {
                   setConflictModal(null);
                   await handleSaveTab(targetPath, true);
                 }}
-                className="rounded bg-amber-600 px-3 py-1 text-xs font-medium text-white hover:bg-amber-500"
+                className="lg-btn-cobalt px-4 py-1.5 text-xs"
               >
                 Overwrite
               </button>
@@ -3973,21 +4109,21 @@ export const App: React.FC = () => {
       {pendingCloseDecision && (
         <div
           data-focus-zone="dialog"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
           onMouseDown={() => setPendingCloseDecision(null)}
         >
           <div
             role="dialog"
             aria-label="Unsaved Workspace Changes"
             onMouseDown={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-md border border-[#3C3C3C] bg-[#202022] p-4 shadow-2xl"
+            className="lg-glass-3 lg-overlay-enter w-full max-w-md rounded-[20px] p-5"
           >
-            <h3 className="text-sm font-medium text-[#E5E5E5]">
+            <h3 className="lg-panel-title">
               {pendingCloseDecision.kind === 'folder'
                 ? 'Save unsaved files before closing workspace folder?'
                 : 'Save unsaved files before closing FORGEMIND?'}
             </h3>
-            <p className="mt-1 text-xs text-[#868686]">
+            <p className="mt-1.5 text-[12.5px] text-[var(--text-2)]">
               {tabs.filter((t) => t.isDirty && !t.isDiff).length} unsaved file(s) will lose changes if not saved.
             </p>
             <div className="mt-4 flex justify-end gap-2">
@@ -4003,14 +4139,14 @@ export const App: React.FC = () => {
                     bridge.window.close();
                   }
                 }}
-                className="rounded border border-[#2B2B2B] px-3 py-1 text-xs text-[#CCCCCC] hover:bg-[#2A2D34]"
+                className="lg-btn-secondary px-3.5 py-1.5 text-xs"
               >
-                Don&apos;t Save
+                Don&apos;t save
               </button>
               <button
                 type="button"
                 onClick={() => setPendingCloseDecision(null)}
-                className="rounded border border-[#2B2B2B] px-3 py-1 text-xs text-[#CCCCCC] hover:bg-[#2A2D34]"
+                className="lg-btn-secondary px-3.5 py-1.5 text-xs"
               >
                 Cancel
               </button>
@@ -4027,9 +4163,9 @@ export const App: React.FC = () => {
                     bridge.window.close();
                   }
                 }}
-                className="rounded bg-[#0078D4] px-3 py-1 text-xs font-medium text-white hover:bg-[#1084DD]"
+                className="lg-btn-cobalt px-4 py-1.5 text-xs"
               >
-                Save All
+                Save all
               </button>
             </div>
           </div>
@@ -4040,27 +4176,27 @@ export const App: React.FC = () => {
       {missingRecentTarget && (
         <div
           data-focus-zone="dialog"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
           onMouseDown={() => setMissingRecentTarget(null)}
         >
           <div
             role="dialog"
             aria-label="Recent Path Not Found"
             onMouseDown={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-md border border-[#3C3C3C] bg-[#202022] p-4 shadow-2xl"
+            className="lg-glass-3 lg-overlay-enter w-full max-w-md rounded-[20px] p-5"
           >
-            <h3 className="text-sm font-medium text-[#E5E5E5]">Path no longer exists</h3>
-            <p className="mt-1 break-all font-mono text-[11px] text-[#9CA3AF]">
+            <h3 className="lg-panel-title">Path no longer exists</h3>
+            <p className="mt-1.5 break-all font-mono text-[11.5px] text-[var(--cobalt-text)]">
               {missingRecentTarget.path}
             </p>
-            <p className="mt-2 text-xs text-[#868686]">
-              This file or folder could not be found (or browser permission expired). Remove it from Open Recent?
+            <p className="mt-2 text-[12.5px] text-[var(--text-2)]">
+              This file or folder could not be found (or browser permission expired). Remove it from Open recent?
             </p>
             <div className="mt-4 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setMissingRecentTarget(null)}
-                className="rounded border border-[#2B2B2B] px-3 py-1 text-xs text-[#CCCCCC] hover:bg-[#2A2D34]"
+                className="lg-btn-secondary px-3.5 py-1.5 text-xs"
               >
                 Cancel
               </button>
@@ -4072,9 +4208,9 @@ export const App: React.FC = () => {
                   const pruned = await pruneMissingRecentItems((p) => Promise.resolve(p !== targetPath));
                   setRecentItems(pruned);
                 }}
-                className="rounded bg-rose-600 px-3 py-1 text-xs font-medium text-white hover:bg-rose-500"
+                className="lg-btn-cobalt px-4 py-1.5 text-xs"
               >
-                Remove from Recent
+                Remove from recent
               </button>
             </div>
           </div>
@@ -4085,48 +4221,48 @@ export const App: React.FC = () => {
       {infoModal && (
         <div
           data-focus-zone="dialog"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/60"
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/50"
           onMouseDown={() => setInfoModal(null)}
         >
           <div
             role="dialog"
             aria-label="FORGEMIND Info"
             onMouseDown={(e) => e.stopPropagation()}
-            className="w-full max-w-md rounded-md border border-[#3C3C3C] bg-[#202022] p-4 text-xs shadow-2xl"
+            className="lg-glass-3 lg-overlay-enter w-full max-w-md rounded-[20px] p-5 text-[12.5px]"
           >
-            <h3 className="text-sm font-semibold text-[#E5E5E5]">
+            <h3 className="lg-panel-title">
               {infoModal === 'about'
                 ? 'About FORGEMIND IDE'
                 : infoModal === 'releaseNotes'
-                ? 'FORGEMIND Release Notes'
-                : 'Welcome to FORGEMIND IDE'}
+                  ? 'FORGEMIND release notes'
+                  : 'Welcome to FORGEMIND IDE'}
             </h3>
-            <div className="mt-2 space-y-2 text-[#CCCCCC]">
+            <div className="mt-2.5 space-y-2 text-[var(--text-2)]">
               {infoModal === 'about' && (
                 <>
-                  <p>FORGEMIND — Antigravity-class Engineering Workspace & Autonomous Coding Environment.</p>
-                  <p className="font-mono text-[11px] text-[#9CA3AF]">
-                    Runtime: {bridge.isDesktop ? 'Electron Desktop IDE' : 'Browser Workbench + FastAPI Engine'}
+                  <p>FORGEMIND — Antigravity-class engineering workspace &amp; autonomous coding environment.</p>
+                  <p className="font-mono text-[11.5px] text-[var(--text-2)]">
+                    Runtime: {bridge.isDesktop ? 'Electron desktop IDE' : 'Browser workbench + FastAPI engine'}
                   </p>
-                  <p className="font-mono text-[11px] text-[#9CA3AF]">
+                  <p className="font-mono text-[11.5px] text-[var(--text-2)]">
                     Workspace: {workspacePath || 'None'}
                   </p>
                 </>
               )}
               {infoModal === 'releaseNotes' && (
                 <ul className="list-disc space-y-1 pl-4">
-                  <li>Central Command Registry unifying Menus, Shortcuts, and Command Palette.</li>
-                  <li>Two-key Chord Shortcut Engine (Ctrl+K Ctrl+O, Ctrl+K S, Ctrl+K F) with StatusBar chord indicator.</li>
-                  <li>Interactive Keyboard Shortcuts customizer with conflict detection & JSON export/import.</li>
-                  <li>RAM-only OpenAI GPT-4o Mini integration & Autonomous Engineering Agent.</li>
+                  <li>Central command registry unifying menus, shortcuts, and command palette.</li>
+                  <li>Two-key chord shortcut engine (Ctrl+K Ctrl+O, Ctrl+K S, Ctrl+K F) with StatusBar chord indicator.</li>
+                  <li>Interactive keyboard shortcuts customizer with conflict detection &amp; JSON export/import.</li>
+                  <li>RAM-only OpenAI GPT-4o Mini integration &amp; autonomous engineering agent.</li>
                 </ul>
               )}
               {infoModal === 'welcome' && (
                 <ul className="list-disc space-y-1 pl-4">
-                  <li>Ctrl+Shift+P: Open Unified Command Palette.</li>
-                  <li>Ctrl+P: Quick Open any workspace file.</li>
-                  <li>Ctrl+K Ctrl+O: Open Workspace Folder.</li>
-                  <li>Ctrl+K Ctrl+S: Customize Keyboard Shortcuts.</li>
+                  <li>Ctrl+Shift+P: Open unified command palette.</li>
+                  <li>Ctrl+P: Quick open any workspace file.</li>
+                  <li>Ctrl+K Ctrl+O: Open workspace folder.</li>
+                  <li>Ctrl+K Ctrl+S: Customize keyboard shortcuts.</li>
                 </ul>
               )}
             </div>
@@ -4134,7 +4270,7 @@ export const App: React.FC = () => {
               <button
                 type="button"
                 onClick={() => setInfoModal(null)}
-                className="rounded bg-[#0078D4] px-3 py-1 text-xs font-medium text-white hover:bg-[#1084DD]"
+                className="lg-btn-cobalt px-4 py-1.5 text-xs"
               >
                 Close
               </button>
