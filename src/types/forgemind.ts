@@ -187,9 +187,6 @@ export interface TruthCheckResult {
   ranAt: string;
 }
 
-export type WindowMaterialMode = 'auto' | 'acrylic' | 'mica' | 'css' | 'solid';
-export type AccentPreset = 'cobalt' | 'cobalt-bright' | 'cobalt-deep';
-
 export interface ForgeSettings {
   fontSize: number;
   tabSize: number;
@@ -202,10 +199,6 @@ export interface ForgeSettings {
   autoSave?: boolean;
   autoSaveDelayMs?: number;
   multiCursorModifier?: 'alt' | 'ctrlCmd';
-  glassIntensity?: number;
-  material?: WindowMaterialMode;
-  reduceMotion?: boolean;
-  accentPreset?: AccentPreset;
 }
 
 export interface WorkspaceInfo {
@@ -227,10 +220,6 @@ export interface ForgemindBridge {
     setZoomLevel?: (level: number) => Promise<number>;
     exit?: () => Promise<{ exiting: boolean }>;
     openExternal?: (url: string) => Promise<{ opened: boolean }>;
-    setMaterial?: (
-      material: WindowMaterialMode
-    ) => Promise<{ applied: string; className: 'mat-acrylic' | 'mat-vibrancy' | 'mat-css' | 'mat-solid' }>;
-    getMaterialClass?: () => Promise<'mat-acrylic' | 'mat-vibrancy' | 'mat-css' | 'mat-solid'>;
   };
   workspace: {
     getInitial: () => Promise<WorkspaceInfo>;

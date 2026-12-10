@@ -81,21 +81,21 @@ export const QuickPickModal: React.FC<QuickPickModalProps> = ({ request, onClose
         if (e.target === e.currentTarget) cancel();
       }}
     >
-      <div className="lg-glass-3 lg-overlay-enter w-full max-w-[600px] overflow-hidden rounded-[20px] text-[var(--text-1)]">
-        <div className="flex items-center justify-between border-b border-[var(--glass-border-subtle)] px-4 py-2.5 text-[12px] text-[var(--text-2)]">
-          <span className="font-semibold text-[var(--text-1)]">{request.title}</span>
+      <div className="w-full max-w-[600px] overflow-hidden rounded-[6px] border border-[#3C3C3C] bg-[#252526] text-[#E4E4E7] shadow-[0_16px_42px_rgba(0,0,0,0.7)]">
+        <div className="flex items-center justify-between border-b border-[#323232] bg-[#1F1F21] px-3 py-1.5 text-[11px] text-[#9CA3AF]">
+          <span className="font-medium text-[#D4D4D8]">{request.title}</span>
           <button
             type="button"
             onClick={cancel}
-            className="rounded-full p-1 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+            className="rounded p-0.5 text-[#9CA3AF] hover:bg-[#33363E] hover:text-white"
             aria-label="Close"
           >
             <X className="h-3.5 w-3.5" />
           </button>
         </div>
 
-        <div className="flex items-center gap-2.5 border-b border-[var(--glass-border-subtle)] px-4 py-2.5">
-          <Search className="h-4 w-4 shrink-0 text-[var(--cobalt-text)]" />
+        <div className="flex items-center gap-2 border-b border-[#323232] px-3 py-2">
+          <Search className="h-3.5 w-3.5 shrink-0 text-[#8B929E]" />
           <input
             ref={inputRef}
             type="text"
@@ -117,14 +117,14 @@ export const QuickPickModal: React.FC<QuickPickModalProps> = ({ request, onClose
                 if (filtered.length > 0) setSelectedIndex((prev) => (prev - 1 + filtered.length) % filtered.length);
               }
             }}
-            className="w-full bg-transparent text-[13px] text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none"
+            className="w-full bg-transparent text-[13px] text-[#E4E4E7] placeholder-[#6E7681] outline-none"
           />
         </div>
 
         {request.mode === 'pick' ? (
-          <div className="max-h-[320px] overflow-y-auto p-1.5">
+          <div className="max-h-[320px] overflow-y-auto py-1">
             {filtered.length === 0 ? (
-              <div className="px-4 py-6 text-center text-[12px] text-[var(--text-3)]">
+              <div className="px-4 py-6 text-center text-[12px] text-[#8B929E]">
                 {request.emptyMessage || 'No matching items.'}
               </div>
             ) : (
@@ -137,25 +137,23 @@ export const QuickPickModal: React.FC<QuickPickModalProps> = ({ request, onClose
                     request.resolve(opt);
                     onClose();
                   }}
-                  className={`flex w-full items-center justify-between rounded-full px-3.5 py-2 text-left text-[13px] transition-colors ${
-                    idx === selectedIndex
-                      ? 'bg-[var(--cobalt-soft)] text-[var(--text-1)]'
-                      : 'text-[var(--text-1)] hover:bg-[var(--surface-hover)]'
+                  className={`flex w-full items-center justify-between px-3 py-1.5 text-left text-[12.5px] ${
+                    idx === selectedIndex ? 'bg-[#04395E] text-white' : 'text-[#CCCCCC] hover:bg-[#2A2D2E]'
                   }`}
                 >
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
                       <span className="truncate font-medium">{opt.label}</span>
                       {opt.description && (
-                        <span className="truncate text-[11.5px] text-[var(--text-2)]">{opt.description}</span>
+                        <span className="truncate text-[11px] opacity-75">{opt.description}</span>
                       )}
                     </div>
                     {opt.detail && (
-                      <div className="truncate font-mono text-[11px] text-[var(--text-3)]">{opt.detail}</div>
+                      <div className="truncate font-mono text-[11px] opacity-70">{opt.detail}</div>
                     )}
                   </div>
                   {opt.badge && (
-                    <span className="ml-3 shrink-0 rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 font-mono text-[10.5px] text-[var(--cobalt-text)]">
+                    <span className="ml-3 shrink-0 rounded bg-[#181A1F] px-1.5 py-0.5 font-mono text-[10px] text-[#9CDCFE]">
                       {opt.badge}
                     </span>
                   )}
@@ -164,19 +162,19 @@ export const QuickPickModal: React.FC<QuickPickModalProps> = ({ request, onClose
             )}
           </div>
         ) : (
-          <div className="flex items-center justify-end gap-2 border-t border-[var(--glass-border-subtle)] px-4 py-2.5 text-[12px]">
-            <span className="mr-auto text-[var(--text-3)]">Press Enter to confirm, Esc to cancel</span>
+          <div className="flex items-center justify-end gap-2 bg-[#1E1F22] px-3 py-2 text-[11.5px]">
+            <span className="mr-auto text-[#8B929E]">Press Enter to confirm, Esc to cancel</span>
             <button
               type="button"
               onClick={cancel}
-              className="lg-btn-secondary px-3 py-1"
+              className="rounded border border-[#3C3C3C] px-2.5 py-1 text-[#CCCCCC] hover:bg-[#2D3038]"
             >
               Cancel
             </button>
             <button
               type="button"
               onClick={acceptCurrent}
-              className="lg-btn-cobalt px-3.5 py-1"
+              className="rounded bg-[#0078D4] px-2.5 py-1 text-white hover:bg-[#1084DD]"
             >
               Confirm
             </button>

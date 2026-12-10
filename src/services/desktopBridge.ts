@@ -77,7 +77,7 @@ const FALLBACK_FILES: Record<string, string> = {
   '/preview/src/components/workbench/MonacoEditorPanel.tsx': `// Browser Preview Buffer — run "npm run dev" for live Electron disk editing.\nexport const MonacoEditorPanel = () => null;\n`,
   '/preview/src/components/workbench/ProjectExplorerPanel.tsx': `// Browser Preview Buffer — run "npm run dev" for live Electron Explorer.\nexport const ProjectExplorerPanel = () => null;\n`,
   '/preview/src/components/workbench/TerminalPanel.tsx': `// Browser Preview Buffer — run "npm run dev" for live PowerShell/CMD terminal.\nexport const TerminalPanel = () => null;\n`,
-  '/preview/src/styles/index.css': `/* Preview stylesheet uses central Liquid Glass tokens from src/styles/tokens.css */\n`,
+  '/preview/src/styles/index.css': `:root {\n  --fm-bg-chrome: #18191c;\n  --fm-bg-editor: #1e1f23;\n  --fm-border: #2a2d34;\n  --fm-accent: #3b82f6;\n}\n`,
   '/preview/package.json': `{\n  "name": "forgemind",\n  "version": "0.1.0",\n  "main": "electron/main.cjs"\n}\n`,
 };
 
@@ -148,16 +148,11 @@ const fallbackBridge: ForgemindBridge = {
   isDesktop: false,
   platform: 'browser',
   window: {
-    minimize: async () => {},
+    minimize: async () => { },
     maximize: async () => false,
-    close: async () => {},
+    close: async () => { },
     isMaximized: async () => false,
-    onMaximizedChange: () => () => {},
-    setMaterial: async (mat) => ({
-      applied: mat === 'solid' ? 'solid' : 'css',
-      className: mat === 'solid' ? 'mat-solid' : 'mat-css',
-    }),
-    getMaterialClass: async () => 'mat-css',
+    onMaximizedChange: () => () => { },
     newWindow: async (opts) => {
       if (typeof window === 'undefined') return { created: false, error: 'Window unavailable' };
       const params = new URLSearchParams();
@@ -170,11 +165,11 @@ const fallbackBridge: ForgemindBridge = {
     setFullScreen: async (full) => {
       if (typeof document === 'undefined') return false;
       if (document.fullscreenElement && full !== true) {
-        await document.exitFullscreen().catch(() => {});
+        await document.exitFullscreen().catch(() => { });
         return false;
       }
       if (!document.fullscreenElement && full !== false) {
-        await document.documentElement.requestFullscreen().catch(() => {});
+        await document.documentElement.requestFullscreen().catch(() => { });
         return Boolean(document.fullscreenElement);
       }
       return Boolean(document.fullscreenElement);
@@ -187,7 +182,7 @@ const fallbackBridge: ForgemindBridge = {
     },
   },
   workspace: {
-    getInitial: async () => ({ rootPath: '/preview', name: 'FORGEMIND' }),
+    getInitial: async () => ({ rootPath: '/preview', name: 'ForgeX' }),
     pickFolder: async () => null,
     pickFile: async () =>
       new Promise((resolve) => {
@@ -440,7 +435,7 @@ const fallbackBridge: ForgemindBridge = {
       },
     ],
     start: async () => ({ started: false, reason: 'LSP requires Electron desktop runtime.' }),
-    onNotification: () => () => {},
+    onNotification: () => () => { },
   },
   engine: {
     start: async () => ({ started: false, error: 'Run "npm run engine" in terminal when in Browser Preview.' }),
@@ -462,10 +457,10 @@ const fallbackBridge: ForgemindBridge = {
       }
       return { created: true };
     },
-    onData: () => () => {},
-    onExit: () => () => {},
-    onTaskStatus: () => () => {},
-    onTaskProblems: () => () => {},
+    onData: () => () => { },
+    onExit: () => () => { },
+    onTaskStatus: () => () => { },
+    onTaskProblems: () => () => { },
   },
   tasks: {
     list: async () => [
@@ -476,8 +471,8 @@ const fallbackBridge: ForgemindBridge = {
     setDefaultBuild: async () => ({ filePath: '/preview/.forgemind/tasks.json' }),
   },
   help: {
-    readLicense: async () => ({ filePath: '/preview/LICENSE.txt', content: 'MIT License\n\nCopyright (c) 2026 FORGEMIND Contributors' }),
-    getRuntimeInfo: async () => ({ appName: 'FORGEMIND IDE', version: '0.1.0', electron: 'browser-preview', chrome: 'Chromium', node: 'browser', v8: 'V8', os: typeof navigator !== 'undefined' ? navigator.platform : 'web', packaged: false }),
+    readLicense: async () => ({ filePath: '/preview/LICENSE.txt', content: 'MIT License\n\nCopyright (c) 2026 ForgeX Contributors' }),
+    getRuntimeInfo: async () => ({ appName: 'ForgeX IDE', version: '0.1.0', electron: 'browser-preview', chrome: 'Chromium', node: 'browser', v8: 'V8', os: typeof navigator !== 'undefined' ? navigator.platform : 'web', packaged: false }),
     downloadDiagnostics: async () => ({ canceled: true }),
     toggleDevTools: async () => ({ toggled: false }),
     openProcessExplorer: async () => ({ opened: true }),
@@ -498,7 +493,7 @@ const fallbackBridge: ForgemindBridge = {
     stepOut: async () => false,
     selectFrame: async () => [],
     evaluate: async () => ({ result: 'Debugger requires Electron desktop runtime', isError: true }),
-    onEvent: () => () => {},
+    onEvent: () => () => { },
   },
 };
 

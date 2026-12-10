@@ -72,6 +72,7 @@ class RepositoryIndexer:
         self.files: dict[str, dict[str, Any]] = {}
         self.edges: dict[str, list[str]] = {}
         self.chunks: list[dict[str, Any]] = []
+        self._indexed: bool = False
 
     def build_and_save(self) -> dict[str, Any]:
         self.files = {}
@@ -122,8 +123,14 @@ class RepositoryIndexer:
             self.edges[rel] = targets
 
         self.index_dir.mkdir(parents=True, exist_ok=True)
-        payload = {"files": self.files, "edges": self.edges, "chunk_count": len(self.chunks)}
+        payload = {
+            "files": self.files,
+            "edges": self.edges,
+            "chunks": self.chunks,
+            "chunk_count": len(self.chunks),
+        }
         (self.index_dir / "index.json").write_text(json.dumps(payload, indent=2), encoding="utf-8")
+        self._indexed = True
         return payload
 
     def load(self) -> bool:
@@ -131,13 +138,17 @@ class RepositoryIndexer:
         if not idx_file.exists():
             return False
         data = json.loads(idx_file.read_text(encoding="utf-8"))
+        if "chunks" not in data and data.get("chunk_count", 0) > 0:
+            return False
         self.files = data.get("files", {})
         self.edges = data.get("edges", {})
+        self.chunks = data.get("chunks", [])
+        self._indexed = True
         return True
 
     def retrieve(self, query: str, token_budget: int = 2400) -> str:
         """BM25-style ranking over chunks plus 1-hop graph neighbor inclusion within token budget."""
-        if not self.chunks:
+        if not self._indexed:
             self.build_and_save()
 
         q_terms = _tokenize_terms(query)

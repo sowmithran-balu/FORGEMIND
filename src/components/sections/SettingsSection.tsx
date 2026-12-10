@@ -8,11 +8,10 @@ import {
   RotateCcw,
   Shield,
   Sliders,
-  Sparkles,
   Trash2,
   Upload,
 } from 'lucide-react';
-import type { AccentPreset, ForgeSettings, WindowMaterialMode } from '../../types/forgemind';
+import type { ForgeSettings } from '../../types/forgemind';
 import type { CommandRegistry } from '../../core/commands/CommandRegistry';
 import { eventToKeyCombo, formatShortcutLabel } from '../../core/commands/ShortcutParser';
 import { engineClient } from '../../services/engineClient';
@@ -26,6 +25,7 @@ interface SettingsSectionProps {
   onUpdateSettings: (patch: Partial<ForgeSettings>) => void;
   onResetSettings: () => void;
   onPickFolder: () => void;
+  onReplayIntro?: (full?: boolean) => void;
 }
 
 const KEYBINDINGS = [
@@ -47,6 +47,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
   onUpdateSettings,
   onResetSettings,
   onPickFolder,
+  onReplayIntro,
 }) => {
   const [policyScope, setPolicyScope] = useState<string>('global');
   const [toolPolicy, setToolPolicy] = useState<'always-proceed' | 'request-review' | 'strict' | 'proceed-in-sandbox'>('request-review');
@@ -106,173 +107,51 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
   };
 
   return (
-    <div className="flex h-full flex-col bg-transparent text-[var(--text-1)]">
+    <div className="flex h-full flex-col bg-[#1F1F1F]">
       <SectionHeader
         title="Settings"
-        subtitle="Persisted appearance, editor preferences, shell runtime, and keyboard-first bindings."
+        subtitle="Persisted editor preferences, shell runtime, and keyboard-first bindings."
         maturity="live"
         actions={
           <button
             type="button"
             onClick={onResetSettings}
-            className="inline-flex items-center gap-1.5 rounded-full border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.09)] px-3.5 py-1.5 text-[12px] font-medium text-[var(--text-1)] hover:bg-[rgba(255,255,255,0.14)]"
+            className="inline-flex items-center gap-1.5 rounded border border-[#2B2B2B] bg-[#202022] px-3 py-1.5 text-xs text-[#CCCCCC] hover:bg-[#2A2D2E]"
           >
-            <RotateCcw className="h-3.5 w-3.5" strokeWidth={1.7} />
-            Reset defaults
+            <RotateCcw className="h-3.5 w-3.5" />
+            Reset Defaults
           </button>
         }
       />
 
       <div className="flex-1 overflow-y-auto p-5">
-        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-          <SurfaceCard
-            title="Appearance"
-            badge={<Sparkles className="h-4 w-4 text-[var(--cobalt-text)]" strokeWidth={1.7} />}
-          >
-            <div className="space-y-3.5 text-[12.5px]">
-              <div className="space-y-2 rounded-[16px] border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.055)] p-3.5">
-                <div className="flex items-center justify-between">
-                  <div>
-                    <div className="font-medium text-[var(--text-1)]">Glass intensity</div>
-                    <div className="text-[11.5px] text-[var(--text-2)]">Scales backdrop blur and translucency live</div>
-                  </div>
-                  <span className="rounded-full border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.08)] px-2.5 py-0.5 font-mono text-[11px] font-semibold text-[var(--cobalt-text)]">
-                    {settings.glassIntensity ?? 100}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  step={5}
-                  aria-label="Glass intensity"
-                  value={settings.glassIntensity ?? 100}
-                  onChange={(e) => onUpdateSettings({ glassIntensity: Number(e.target.value) })}
-                  className="h-1.5 w-full cursor-pointer appearance-none rounded-full bg-[rgba(255,255,255,0.14)] accent-[var(--cobalt)]"
-                />
-              </div>
-
-              <div className="space-y-2 rounded-[16px] border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.055)] p-3.5">
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          <SurfaceCard title="Editor & Workbench Preferences" badge={<Sliders className="h-4 w-4 text-[#868686]" />}>
+            <div className="space-y-4 text-xs">
+              <div className="flex items-center justify-between">
                 <div>
-                  <div className="font-medium text-[var(--text-1)]">Window material</div>
-                  <div className="text-[11.5px] text-[var(--text-2)]">
-                    Native Acrylic / Mica / Vibrancy or CSS mesh
-                  </div>
-                </div>
-                <div className="flex flex-wrap gap-1 rounded-full bg-[rgba(255,255,255,0.07)] p-[3px]">
-                  {(
-                    [
-                      { id: 'auto', label: 'Auto' },
-                      { id: 'acrylic', label: 'Acrylic' },
-                      { id: 'mica', label: 'Mica' },
-                      { id: 'css', label: 'CSS only' },
-                      { id: 'solid', label: 'Solid' },
-                    ] as { id: WindowMaterialMode; label: string }[]
-                  ).map((opt) => {
-                    const active = (settings.material ?? 'auto') === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => onUpdateSettings({ material: opt.id })}
-                        className={`rounded-full px-3 py-1 text-[12px] font-medium transition ${
-                          active
-                            ? 'bg-[rgba(255,255,255,0.17)] text-[var(--text-1)] shadow-sm'
-                            : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="flex items-center justify-between rounded-[16px] border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.055)] p-3.5">
-                <div>
-                  <div className="font-medium text-[var(--text-1)]">Reduce motion</div>
-                  <div className="text-[11.5px] text-[var(--text-2)]">Disable root mesh drift and panel transitions</div>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={Boolean(settings.reduceMotion)}
-                  aria-label="Reduce motion"
-                  onClick={() => onUpdateSettings({ reduceMotion: !settings.reduceMotion })}
-                  className={`relative inline-flex h-6 w-11 shrink-0 items-center rounded-full border transition ${
-                    settings.reduceMotion
-                      ? 'border-[rgba(255,255,255,0.2)] bg-[var(--cobalt)] shadow-[var(--shadow-cobalt-glow)]'
-                      : 'border-[rgba(255,255,255,0.14)] bg-[rgba(255,255,255,0.09)]'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-4 w-4 rounded-full bg-white transition-transform ${
-                      settings.reduceMotion ? 'translate-x-5' : 'translate-x-1'
-                    }`}
-                  />
-                </button>
-              </div>
-
-              <div className="space-y-2 rounded-[16px] border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.055)] p-3.5">
-                <div>
-                  <div className="font-medium text-[var(--text-1)]">Accent preset</div>
-                  <div className="text-[11.5px] text-[var(--text-2)]">Cobalt highlight calibration (live)</div>
-                </div>
-                <div className="flex flex-wrap gap-1 rounded-full bg-[rgba(255,255,255,0.07)] p-[3px]">
-                  {(
-                    [
-                      { id: 'cobalt', label: 'Cobalt' },
-                      { id: 'cobalt-bright', label: 'Cobalt bright' },
-                      { id: 'cobalt-deep', label: 'Cobalt deep' },
-                    ] as { id: AccentPreset; label: string }[]
-                  ).map((opt) => {
-                    const active = (settings.accentPreset ?? 'cobalt') === opt.id;
-                    return (
-                      <button
-                        key={opt.id}
-                        type="button"
-                        onClick={() => onUpdateSettings({ accentPreset: opt.id })}
-                        className={`rounded-full px-3 py-1 text-[12px] font-medium transition ${
-                          active
-                            ? 'bg-[var(--cobalt)] text-white shadow-[var(--shadow-cobalt-glow)]'
-                            : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
-                        }`}
-                      >
-                        {opt.label}
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-            </div>
-          </SurfaceCard>
-
-          <SurfaceCard title="Editor & workbench preferences" badge={<Sliders className="h-4 w-4 text-[var(--text-2)]" strokeWidth={1.7} />}>
-            <div className="space-y-4 text-[12.5px]">
-              <div className="flex items-center justify-between gap-2">
-                <div className="min-w-0">
-                  <div className="font-medium text-[var(--text-1)]">Active workspace root</div>
-                  <div className="truncate font-mono text-[11.5px] text-[var(--text-2)]">{workspacePath}</div>
+                  <div className="font-medium text-[#E5E5E5]">Active Workspace Root</div>
+                  <div className="font-mono text-[11px] text-[#868686]">{workspacePath}</div>
                 </div>
                 <button
                   type="button"
                   onClick={onPickFolder}
-                  className="inline-flex shrink-0 items-center gap-1.5 rounded-full border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.09)] px-3 py-1.5 text-[12px] font-medium text-[var(--text-1)] hover:bg-[rgba(255,255,255,0.14)]"
+                  className="inline-flex items-center gap-1.5 rounded border border-[#2B2B2B] bg-[#202022] px-2.5 py-1.5 text-xs text-[#CCCCCC] hover:bg-[#2A2D2E]"
                 >
-                  <FolderOpen className="h-3.5 w-3.5 text-[var(--cobalt-text)]" strokeWidth={1.7} />
+                  <FolderOpen className="h-3.5 w-3.5 text-[#3794FF]" />
                   Change
                 </button>
               </div>
 
-              <div className="flex items-center justify-between border-t border-[rgba(255,255,255,0.08)] pt-3">
+              <div className="flex items-center justify-between border-t border-[#2B2B2B] pt-3">
                 <div>
-                  <div className="font-medium text-[var(--text-1)]">Editor font size</div>
-                  <div className="text-[11.5px] text-[var(--text-2)]">Monaco font size in pixels</div>
+                  <div className="font-medium text-[#E5E5E5]">Editor Font Size</div>
+                  <div className="text-[11px] text-[#868686]">Monaco font size in pixels</div>
                 </div>
                 <select
                   value={settings.fontSize}
                   onChange={(e) => onUpdateSettings({ fontSize: Number(e.target.value) })}
-                  className="rounded-full border border-[rgba(255,255,255,0.12)] bg-[var(--bg-deep-panel)] px-3 py-1 text-[12px] text-[var(--text-1)] outline-none focus:border-[var(--cobalt)]"
+                  className="rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1 text-[#CCCCCC]"
                 >
                   {[12, 13, 14, 15, 16, 18].map((sz) => (
                     <option key={sz} value={sz}>
@@ -282,73 +161,72 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                 </select>
               </div>
 
-              <div className="flex items-center justify-between border-t border-[rgba(255,255,255,0.08)] pt-3">
+              <div className="flex items-center justify-between border-t border-[#2B2B2B] pt-3">
                 <div>
-                  <div className="font-medium text-[var(--text-1)]">Tab size</div>
-                  <div className="text-[11.5px] text-[var(--text-2)]">Spaces per indentation level</div>
+                  <div className="font-medium text-[#E5E5E5]">Tab Size</div>
+                  <div className="text-[11px] text-[#868686]">Spaces per indentation level</div>
                 </div>
                 <select
                   value={settings.tabSize}
                   onChange={(e) => onUpdateSettings({ tabSize: Number(e.target.value) })}
-                  className="rounded-full border border-[rgba(255,255,255,0.12)] bg-[var(--bg-deep-panel)] px-3 py-1 text-[12px] text-[var(--text-1)] outline-none focus:border-[var(--cobalt)]"
+                  className="rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1 text-[#CCCCCC]"
                 >
                   <option value={2}>2 spaces</option>
                   <option value={4}>4 spaces</option>
                 </select>
               </div>
 
-              <div className="flex items-center justify-between border-t border-[rgba(255,255,255,0.08)] pt-3">
+              <div className="flex items-center justify-between border-t border-[#2B2B2B] pt-3">
                 <div>
-                  <div className="font-medium text-[var(--text-1)]">Monaco minimap</div>
-                  <div className="text-[11.5px] text-[var(--text-2)]">Show code overview rail</div>
+                  <div className="font-medium text-[#E5E5E5]">Monaco Minimap</div>
+                  <div className="text-[11px] text-[#868686]">Show code overview rail</div>
                 </div>
                 <input
                   type="checkbox"
-                  aria-label="Monaco minimap"
                   checked={settings.minimap}
                   onChange={(e) => onUpdateSettings({ minimap: e.target.checked })}
-                  className="h-4 w-4 accent-[var(--cobalt)]"
+                  className="h-4 w-4 accent-[#0078D4]"
                 />
               </div>
 
-              <div className="flex items-center justify-between border-t border-[rgba(255,255,255,0.08)] pt-3">
+              <div className="flex items-center justify-between border-t border-[#2B2B2B] pt-3">
                 <div>
-                  <div className="font-medium text-[var(--text-1)]">Word wrap</div>
-                  <div className="text-[11.5px] text-[var(--text-2)]">Wrap long lines in Monaco</div>
+                  <div className="font-medium text-[#E5E5E5]">Word Wrap</div>
+                  <div className="text-[11px] text-[#868686]">Wrap long lines in Monaco</div>
                 </div>
                 <select
                   value={settings.wordWrap}
                   onChange={(e) =>
                     onUpdateSettings({ wordWrap: e.target.value as 'off' | 'on' })
                   }
-                  className="rounded-full border border-[rgba(255,255,255,0.12)] bg-[var(--bg-deep-panel)] px-3 py-1 text-[12px] text-[var(--text-1)] outline-none focus:border-[var(--cobalt)]"
+                  className="rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1 text-[#CCCCCC]"
                 >
                   <option value="off">Off</option>
                   <option value="on">On</option>
                 </select>
               </div>
 
-              <div className="flex items-center justify-between border-t border-[rgba(255,255,255,0.08)] pt-3">
+              <div className="flex items-center justify-between border-t border-[#2B2B2B] pt-3">
                 <div>
-                  <div className="font-medium text-[var(--text-1)]">Default terminal shell</div>
-                  <div className="text-[11.5px] text-[var(--text-2)]">Shell used for new terminal tabs</div>
+                  <div className="font-medium text-[#E5E5E5]">Default Terminal Shell</div>
+                  <div className="text-[11px] text-[#868686]">Shell used for new terminal tabs</div>
                 </div>
                 <select
                   value={settings.terminalShell}
                   onChange={(e) =>
                     onUpdateSettings({ terminalShell: e.target.value as 'powershell' | 'cmd' })
                   }
-                  className="rounded-full border border-[rgba(255,255,255,0.12)] bg-[var(--bg-deep-panel)] px-3 py-1 text-[12px] text-[var(--text-1)] outline-none focus:border-[var(--cobalt)]"
+                  className="rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1 text-[#CCCCCC]"
                 >
                   <option value="powershell">PowerShell</option>
                   <option value="cmd">Command Prompt (cmd)</option>
                 </select>
               </div>
 
-              <div className="flex items-center justify-between border-t border-[rgba(255,255,255,0.08)] pt-3">
+              <div className="flex items-center justify-between border-t border-[#2B2B2B] pt-3">
                 <div>
-                  <div className="font-medium text-[var(--text-1)]">Auto save</div>
-                  <div className="text-[11.5px] text-[var(--text-2)]">Automatically write dirty buffers to disk after delay</div>
+                  <div className="font-medium text-[#E5E5E5]">Auto Save</div>
+                  <div className="text-[11px] text-[#868686]">Automatically write dirty buffers to disk after delay</div>
                 </div>
                 <div className="flex items-center gap-2">
                   <input
@@ -356,25 +234,42 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                     min={300}
                     max={10000}
                     step={200}
-                    aria-label="Auto save delay ms"
+                    aria-label="Auto Save Delay ms"
                     value={settings.autoSaveDelayMs ?? 1200}
                     onChange={(e) => onUpdateSettings({ autoSaveDelayMs: Number(e.target.value) || 1200 })}
-                    className="w-20 rounded-full border border-[rgba(255,255,255,0.12)] bg-[var(--bg-deep-panel)] px-2.5 py-1 text-right font-mono text-[11.5px] text-[var(--text-1)]"
+                    className="w-20 rounded border border-[#2B2B2B] bg-[#141416] px-2 py-1 text-right font-mono text-[11px] text-[#CCCCCC]"
                   />
                   <input
                     type="checkbox"
-                    aria-label="Enable auto save"
+                    aria-label="Enable Auto Save"
                     checked={Boolean(settings.autoSave)}
                     onChange={(e) => onUpdateSettings({ autoSave: e.target.checked })}
-                    className="h-4 w-4 accent-[var(--cobalt)]"
+                    className="h-4 w-4 accent-[#0078D4]"
                   />
                 </div>
               </div>
+
+              {onReplayIntro && (
+                <div className="flex items-center justify-between border-t border-[#2B2B2B] pt-3">
+                  <div>
+                    <div className="font-medium text-[#E5E5E5]">Startup Animation</div>
+                    <div className="text-[11px] text-[#868686]">Replay the 1-minute ForgeX MultiAgent Keynote startup sequence</div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={(e) => onReplayIntro(e.shiftKey)}
+                    title="Replay short intro (Shift+Click for full 60s intro)"
+                    className="rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1 text-[11px] text-[#CCCCCC] hover:bg-[#1E1E22]"
+                  >
+                    Replay Intro
+                  </button>
+                </div>
+              )}
             </div>
           </SurfaceCard>
 
           <div id="keyboard-shortcuts-card">
-            <SurfaceCard title="Keyboard shortcuts" badge={<Keyboard className="h-4 w-4 text-[var(--text-2)]" strokeWidth={1.7} />}>
+            <SurfaceCard title="Keyboard Shortcuts Customizer" badge={<Keyboard className="h-4 w-4 text-[#868686]" />}>
               {registry ? (
                 (() => {
                   const commands = registry.listAll();
@@ -391,13 +286,13 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                     : commands;
 
                   return (
-                    <div className="space-y-2.5 text-[12px]">
+                    <div className="space-y-2.5 text-xs">
                       <div className="flex flex-wrap items-center gap-2">
                         <input
                           value={shortcutFilter}
                           onChange={(e) => setShortcutFilter(e.target.value)}
                           placeholder="Search commands, IDs, or keybindings..."
-                          className="min-w-[200px] flex-1 rounded-full border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.06)] px-3.5 py-1.5 text-[12px] text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none focus:border-[var(--cobalt)]"
+                          className="min-w-[200px] flex-1 rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1.5 text-xs text-[#E5E5E5] outline-none focus:border-[#0078D4]"
                         />
                         <button
                           type="button"
@@ -413,17 +308,17 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                             URL.revokeObjectURL(url);
                             setShortcutStatus('Exported keybindings JSON');
                           }}
-                          className="inline-flex items-center gap-1 rounded-full border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.09)] px-3 py-1 text-[11.5px] font-medium text-[var(--text-1)] hover:bg-[rgba(255,255,255,0.14)]"
+                          className="inline-flex items-center gap-1 rounded border border-[#2B2B2B] bg-[#1C1D22] px-2 py-1 text-[11px] text-[#CCCCCC] hover:bg-[#2A2D34]"
                         >
-                          <Download className="h-3 w-3" strokeWidth={1.7} />
+                          <Download className="h-3 w-3" />
                           Export
                         </button>
                         <button
                           type="button"
                           onClick={() => setImportOpen((v) => !v)}
-                          className="inline-flex items-center gap-1 rounded-full border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.09)] px-3 py-1 text-[11.5px] font-medium text-[var(--text-1)] hover:bg-[rgba(255,255,255,0.14)]"
+                          className="inline-flex items-center gap-1 rounded border border-[#2B2B2B] bg-[#1C1D22] px-2 py-1 text-[11px] text-[#CCCCCC] hover:bg-[#2A2D34]"
                         >
-                          <Upload className="h-3 w-3" strokeWidth={1.7} />
+                          <Upload className="h-3 w-3" />
                           Import
                         </button>
                         <button
@@ -432,27 +327,27 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                             registry.resetAllShortcuts();
                             setShortcutStatus('Restored default keybindings');
                           }}
-                          className="inline-flex items-center gap-1 rounded-full border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.09)] px-3 py-1 text-[11.5px] font-medium text-[var(--text-1)] hover:bg-[rgba(255,255,255,0.14)]"
+                          className="inline-flex items-center gap-1 rounded border border-[#2B2B2B] bg-[#1C1D22] px-2 py-1 text-[11px] text-[#CCCCCC] hover:bg-[#2A2D34]"
                         >
-                          <RotateCcw className="h-3 w-3" strokeWidth={1.7} />
-                          Reset all
+                          <RotateCcw className="h-3 w-3" />
+                          Reset All
                         </button>
                       </div>
 
                       {importOpen && (
-                        <div className="space-y-2 rounded-[14px] border border-[rgba(255,255,255,0.1)] bg-[var(--bg-deep-panel)] p-3">
+                        <div className="space-y-1.5 rounded border border-[#2B2B2B] bg-[#141416] p-2">
                           <textarea
                             rows={3}
                             value={importJson}
                             onChange={(e) => setImportJson(e.target.value)}
                             placeholder='Paste JSON mapping, e.g. {"file.save":"Ctrl+Shift+Alt+S"}'
-                            className="w-full rounded-[12px] border border-[rgba(255,255,255,0.1)] bg-[rgba(255,255,255,0.05)] p-2.5 font-mono text-[11px] text-[var(--text-1)] outline-none focus:border-[var(--cobalt)]"
+                            className="w-full rounded border border-[#2B2B2B] bg-[#0E0F12] p-2 font-mono text-[11px] text-[#E5E5E5] outline-none"
                           />
                           <div className="flex justify-end gap-2">
                             <button
                               type="button"
                               onClick={() => setImportOpen(false)}
-                              className="rounded-full border border-[rgba(255,255,255,0.12)] bg-[rgba(255,255,255,0.09)] px-3 py-1 text-[11.5px] text-[var(--text-1)]"
+                              className="rounded border border-[#2B2B2B] px-2 py-1 text-[11px]"
                             >
                               Cancel
                             </button>
@@ -470,7 +365,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                                   );
                                 }
                               }}
-                              className="rounded-full bg-[var(--cobalt)] px-3 py-1 text-[11.5px] font-semibold text-white shadow-[var(--shadow-cobalt-glow)]"
+                              className="rounded bg-[#0078D4] px-2 py-1 text-[11px] text-white"
                             >
                               Apply JSON
                             </button>
@@ -479,12 +374,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                       )}
 
                       {conflicts.length > 0 && (
-                        <div className="flex items-start gap-2 rounded-[14px] border border-[rgba(212,255,36,0.25)] bg-[rgba(212,255,36,0.10)] px-3 py-2 text-[11.5px] text-[var(--lime)]">
-                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" strokeWidth={1.7} />
+                        <div className="flex items-start gap-2 rounded border border-amber-500/40 bg-amber-950/30 px-2.5 py-2 text-[11px] text-amber-200">
+                          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
                           <div>
-                            <div className="font-semibold">Shortcut conflicts detected</div>
+                            <div className="font-medium">Shortcut Conflicts Detected</div>
                             {conflicts.map((cf) => (
-                              <div key={cf.shortcut} className="font-mono text-[var(--text-1)]">
+                              <div key={cf.shortcut} className="font-mono">
                                 {cf.shortcut}: {cf.commandIds.join(', ')}
                               </div>
                             ))}
@@ -493,60 +388,58 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                       )}
 
                       {shortcutStatus && (
-                        <div className="text-[11.5px] text-[var(--cobalt-text)]">{shortcutStatus}</div>
+                        <div className="text-[11px] text-emerald-300">{shortcutStatus}</div>
                       )}
 
-                      <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                      <div className="max-h-72 space-y-1 overflow-y-auto pr-1">
                         {filtered.map((cmd) => {
                           const display = registry.getDisplayShortcut(cmd.id);
                           const isEditing = editingCmdId === cmd.id;
                           return (
                             <div
                               key={cmd.id}
-                              className="flex flex-col gap-1.5 rounded-[14px] border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.055)] px-3 py-2"
+                              className="flex flex-col gap-1.5 rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1.5"
                             >
                               <div className="flex items-center justify-between gap-2">
                                 <div className="min-w-0">
-                                  <div className="truncate font-medium text-[var(--text-1)]">
+                                  <div className="truncate font-medium text-[#E5E5E5]">
                                     {cmd.category}: {cmd.title}
                                   </div>
-                                  <div className="truncate font-mono text-[10.5px] text-[var(--text-3)]">
+                                  <div className="truncate font-mono text-[10px] text-[#6E7681]">
                                     {cmd.id}
                                   </div>
                                 </div>
                                 <div className="flex shrink-0 items-center gap-1.5">
-                                  {display ? <KeyCap>{display}</KeyCap> : <span className="text-[11px] text-[var(--text-3)]">Unbound</span>}
+                                  {display ? <KeyCap>{display}</KeyCap> : <span className="text-[10px] text-[#6E7681]">Unbound</span>}
                                   <button
                                     type="button"
-                                    title="Edit keybinding"
-                                    aria-label={`Edit keybinding for ${cmd.title}`}
+                                    title="Edit Keybinding"
                                     onClick={() => {
                                       setEditingCmdId(isEditing ? null : cmd.id);
                                       setDraftShortcut(registry.getRawShortcut(cmd.id) ?? '');
                                     }}
-                                    className="rounded-full p-1 text-[var(--text-2)] hover:bg-[rgba(255,255,255,0.1)] hover:text-[var(--text-1)]"
+                                    className="rounded p-1 text-[#8A8F98] hover:bg-[#2A2D34] hover:text-white"
                                   >
-                                    <Pencil className="h-3 w-3" strokeWidth={1.7} />
+                                    <Pencil className="h-3 w-3" />
                                   </button>
                                   {display && (
                                     <button
                                       type="button"
-                                      title="Remove keybinding"
-                                      aria-label={`Remove keybinding for ${cmd.title}`}
+                                      title="Remove Keybinding"
                                       onClick={() => {
                                         registry.removeCustomShortcut(cmd.id);
                                         setShortcutStatus(`Unbound ${cmd.id}`);
                                       }}
-                                      className="rounded-full p-1 text-[var(--text-2)] hover:bg-[rgba(255,255,255,0.1)] hover:text-[var(--text-1)]"
+                                      className="rounded p-1 text-[#8A8F98] hover:bg-[#2A2D34] hover:text-rose-400"
                                     >
-                                      <Trash2 className="h-3 w-3" strokeWidth={1.7} />
+                                      <Trash2 className="h-3 w-3" />
                                     </button>
                                   )}
                                 </div>
                               </div>
 
                               {isEditing && (
-                                <div className="flex items-center gap-2 border-t border-[rgba(255,255,255,0.08)] pt-2">
+                                <div className="flex items-center gap-2 border-t border-[#26272B] pt-1.5">
                                   <input
                                     autoFocus
                                     value={draftShortcut}
@@ -586,7 +479,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                                       }
                                     }}
                                     placeholder="Press keys or type e.g. Ctrl+K Ctrl+U"
-                                    className="flex-1 rounded-full border border-[var(--cobalt)] bg-[var(--bg-deep-panel)] px-3 py-1 font-mono text-[11px] text-[var(--text-1)] outline-none"
+                                    className="flex-1 rounded border border-[#0078D4] bg-[#0F1013] px-2 py-1 font-mono text-[11px] text-[#E5E5E5] outline-none"
                                   />
                                   <button
                                     type="button"
@@ -595,7 +488,7 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                                       setEditingCmdId(null);
                                       setShortcutStatus(`Bound ${cmd.id} to ${draftShortcut || 'none'}`);
                                     }}
-                                    className="rounded-full bg-[var(--cobalt)] px-3 py-1 text-[11px] font-semibold text-white"
+                                    className="rounded bg-[#0078D4] px-2 py-1 text-[11px] text-white"
                                   >
                                     Save
                                   </button>
@@ -613,9 +506,9 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                   {KEYBINDINGS.map((kb) => (
                     <div
                       key={kb.action}
-                      className="flex items-center justify-between rounded-[14px] border border-[rgba(255,255,255,0.08)] bg-[rgba(255,255,255,0.055)] px-3.5 py-2 text-[12px]"
+                      className="flex items-center justify-between rounded border border-[#2B2B2B] bg-[#141416] px-3 py-2 text-xs"
                     >
-                      <span className="text-[var(--text-2)]">{kb.action}</span>
+                      <span className="text-[#CCCCCC]">{kb.action}</span>
                       <KeyCap>{kb.keys}</KeyCap>
                     </div>
                   ))}
@@ -624,67 +517,60 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
             </SurfaceCard>
           </div>
 
-          <SurfaceCard
-            title="Cloud AI provider · OpenAI GPT-4o mini"
-            badge={<span className="rounded-full bg-[rgba(21,88,201,0.22)] px-2.5 py-0.5 text-[11px] font-medium text-[var(--cobalt-text)]">RAM-only</span>}
-          >
+          <SurfaceCard title="Cloud AI Provider · OpenAI GPT-4o Mini" badge={<span className="text-[10px] text-[#93C5FD]">RAM-Only</span>}>
             <OpenAIConnectionCard />
           </SurfaceCard>
 
-          <SurfaceCard
-            title="Antigravity agent settings & permissions"
-            badge={<Shield className="h-4 w-4 text-[var(--cobalt-text)]" strokeWidth={1.7} />}
-          >
-            <div className="space-y-3 text-[12.5px]">
+          <SurfaceCard title="Antigravity Agent Settings & Permissions" badge={<Shield className="h-4 w-4 text-[#3794FF]" />}>
+            <div className="space-y-3 text-xs">
               <div className="flex items-center justify-between">
-                <span className="font-medium text-[var(--text-1)]">Policy scope</span>
+                <span className="font-medium text-[#E5E5E5]">Policy Scope</span>
                 <select
                   value={policyScope}
                   onChange={(e) => setPolicyScope(e.target.value)}
-                  className="rounded-full border border-[rgba(255,255,255,0.12)] bg-[var(--bg-deep-panel)] px-3 py-1 text-[12px] text-[var(--text-1)] outline-none focus:border-[var(--cobalt)]"
+                  className="rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1 text-[#CCCCCC]"
                 >
-                  <option value="global">Global default</option>
-                  <option value="project">Project override</option>
+                  <option value="global">Global Default</option>
+                  <option value="project">Project Override</option>
                 </select>
               </div>
 
-              <div className="flex items-center justify-between border-t border-[rgba(255,255,255,0.08)] pt-2.5">
+              <div className="flex items-center justify-between border-t border-[#2B2B2B] pt-2.5">
                 <div>
-                  <div className="font-medium text-[var(--text-1)]">Tool execution policy</div>
-                  <div className="text-[11.5px] text-[var(--text-2)]">Controls command &amp; file mutation approval</div>
+                  <div className="font-medium text-[#E5E5E5]">Tool Execution Policy</div>
+                  <div className="text-[11px] text-[#868686]">Controls command & file mutation approval</div>
                 </div>
                 <select
                   value={toolPolicy}
                   onChange={(e) => setToolPolicy(e.target.value as typeof toolPolicy)}
-                  className="rounded-full border border-[rgba(255,255,255,0.12)] bg-[var(--bg-deep-panel)] px-3 py-1 text-[12px] text-[var(--text-1)] outline-none focus:border-[var(--cobalt)]"
+                  className="rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1 text-[#CCCCCC]"
                 >
-                  <option value="always-proceed">Always proceed</option>
-                  <option value="request-review">Request review</option>
-                  <option value="proceed-in-sandbox">Proceed in sandbox</option>
-                  <option value="strict">Strict (always ask)</option>
+                  <option value="always-proceed">Always Proceed</option>
+                  <option value="request-review">Request Review</option>
+                  <option value="proceed-in-sandbox">Proceed in Sandbox</option>
+                  <option value="strict">Strict (Always Ask)</option>
                 </select>
               </div>
 
-              <div className="flex items-center justify-between border-t border-[rgba(255,255,255,0.08)] pt-2.5">
+              <div className="flex items-center justify-between border-t border-[#2B2B2B] pt-2.5">
                 <div>
-                  <div className="font-medium text-[var(--text-1)]">Terminal sandbox mode</div>
-                  <div className="text-[11.5px] text-[var(--text-2)]">Isolate workspace commands inside sandbox</div>
+                  <div className="font-medium text-[#E5E5E5]">Terminal Sandbox Mode</div>
+                  <div className="text-[11px] text-[#868686]">Isolate workspace commands inside sandbox</div>
                 </div>
                 <input
                   type="checkbox"
-                  aria-label="Terminal sandbox mode"
                   checked={terminalSandbox}
                   onChange={(e) => setTerminalSandbox(e.target.checked)}
-                  className="h-4 w-4 accent-[var(--cobalt)]"
+                  className="h-4 w-4 accent-[#0078D4]"
                 />
               </div>
 
-              <div className="flex items-center justify-between border-t border-[rgba(255,255,255,0.08)] pt-2.5">
-                <span className="font-medium text-[var(--text-1)]">Non-workspace file access</span>
+              <div className="flex items-center justify-between border-t border-[#2B2B2B] pt-2.5">
+                <span className="font-medium text-[#E5E5E5]">Non-Workspace File Access</span>
                 <select
                   value={nonWorkspaceAccess}
                   onChange={(e) => setNonWorkspaceAccess(e.target.value as typeof nonWorkspaceAccess)}
-                  className="rounded-full border border-[rgba(255,255,255,0.12)] bg-[var(--bg-deep-panel)] px-3 py-1 text-[12px] text-[var(--text-1)] outline-none focus:border-[var(--cobalt)]"
+                  className="rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1 text-[#CCCCCC]"
                 >
                   <option value="allow">Allow</option>
                   <option value="ask">Ask</option>
@@ -692,12 +578,12 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                 </select>
               </div>
 
-              <div className="flex items-center justify-between border-t border-[rgba(255,255,255,0.08)] pt-2.5">
-                <span className="font-medium text-[var(--text-1)]">Internet access policy</span>
+              <div className="flex items-center justify-between border-t border-[#2B2B2B] pt-2.5">
+                <span className="font-medium text-[#E5E5E5]">Internet Access Policy</span>
                 <select
                   value={internetPolicy}
                   onChange={(e) => setInternetPolicy(e.target.value as typeof internetPolicy)}
-                  className="rounded-full border border-[rgba(255,255,255,0.12)] bg-[var(--bg-deep-panel)] px-3 py-1 text-[12px] text-[var(--text-1)] outline-none focus:border-[var(--cobalt)]"
+                  className="rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1 text-[#CCCCCC]"
                 >
                   <option value="allow">Allow</option>
                   <option value="ask">Ask</option>
@@ -705,41 +591,41 @@ export const SettingsSection: React.FC<SettingsSectionProps> = ({
                 </select>
               </div>
 
-              <div className="space-y-1.5 border-t border-[rgba(255,255,255,0.08)] pt-2.5">
-                <label className="block font-medium text-[var(--text-1)]">Command allowlist</label>
+              <div className="space-y-1 border-t border-[#2B2B2B] pt-2.5">
+                <label className="block font-medium text-[#E5E5E5]">Command Allowlist</label>
                 <input
                   value={cmdAllowlist}
                   onChange={(e) => setCmdAllowlist(e.target.value)}
-                  className="w-full rounded-full border border-[rgba(255,255,255,0.12)] bg-[var(--bg-deep-panel)] px-3.5 py-1.5 font-mono text-[11.5px] text-[var(--text-1)] outline-none focus:border-[var(--cobalt)]"
+                  className="w-full rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1 font-mono text-[11px] text-[#CCCCCC]"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block font-medium text-[var(--text-1)]">Command denylist</label>
+              <div className="space-y-1">
+                <label className="block font-medium text-[#E5E5E5]">Command Denylist</label>
                 <input
                   value={cmdDenylist}
                   onChange={(e) => setCmdDenylist(e.target.value)}
-                  className="w-full rounded-full border border-[rgba(255,255,255,0.12)] bg-[var(--bg-deep-panel)] px-3.5 py-1.5 font-mono text-[11.5px] text-[var(--text-1)] outline-none focus:border-[var(--cobalt)]"
+                  className="w-full rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1 font-mono text-[11px] text-[#CCCCCC]"
                 />
               </div>
 
-              <div className="space-y-1.5">
-                <label className="block font-medium text-[var(--text-1)]">Browser domain allowlist</label>
+              <div className="space-y-1">
+                <label className="block font-medium text-[#E5E5E5]">Browser Domain Allowlist</label>
                 <input
                   value={browserAllowlist}
                   onChange={(e) => setBrowserAllowlist(e.target.value)}
-                  className="w-full rounded-full border border-[rgba(255,255,255,0.12)] bg-[var(--bg-deep-panel)] px-3.5 py-1.5 font-mono text-[11.5px] text-[var(--text-1)] outline-none focus:border-[var(--cobalt)]"
+                  className="w-full rounded border border-[#2B2B2B] bg-[#141416] px-2.5 py-1 font-mono text-[11px] text-[#CCCCCC]"
                 />
               </div>
 
               <div className="flex items-center justify-between pt-1">
-                <span className="text-[11.5px] text-[var(--cobalt-text)]">{policyStatus}</span>
+                <span className="text-[11px] text-emerald-300">{policyStatus}</span>
                 <button
                   type="button"
                   onClick={handleSavePolicies}
-                  className="rounded-full bg-[var(--cobalt)] px-4 py-1.5 text-[12px] font-semibold text-white shadow-[var(--shadow-cobalt-glow)] hover:brightness-110"
+                  className="rounded bg-[#2563EB] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1D4ED8]"
                 >
-                  Save agent policy
+                  Save Agent Policy
                 </button>
               </div>
             </div>

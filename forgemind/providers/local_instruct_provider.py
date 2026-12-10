@@ -20,7 +20,12 @@ class LocalInstructProvider(LLMProvider):
         adapter_dir: str | Path = "lm-from-scratch/models/lora_antigravity",
     ) -> None:
         self.base_model = base_model
-        self.adapter_dir = Path(adapter_dir)
+        p = Path(adapter_dir)
+        if not p.is_absolute() and not p.exists():
+            repo_candidate = Path(__file__).resolve().parents[2] / p
+            if repo_candidate.exists():
+                p = repo_candidate
+        self.adapter_dir = p
         self._model = None
         self._tok = None
 
@@ -75,9 +80,10 @@ class LocalInstructProvider(LLMProvider):
         gen_ids = out[0][inp.shape[1] :].tolist()
         text = str(tok.decode(gen_ids, skip_special_tokens=True)).strip()
         return ProviderResponse(
-            text=text,
-            tokens_used=int(inp.shape[1] + len(gen_ids)),
-            latency_ms=(time.perf_counter() - t0) * 1000.0,
+            content=text,
             provider=self.name,
             model=f"{self.base_model}+lora",
+            input_tokens=int(inp.shape[1]),
+            output_tokens=len(gen_ids),
+            latency_ms=(time.perf_counter() - t0) * 1000.0,
         )

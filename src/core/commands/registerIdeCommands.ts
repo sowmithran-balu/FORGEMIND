@@ -97,7 +97,7 @@ export function registerIdeCommands(
       id: 'file.newWindow',
       title: 'New Window',
       category: 'File',
-      description: 'Open a new FORGEMIND IDE window',
+      description: 'Open a new ForgeX IDE window',
       defaultShortcut: 'Ctrl+Shift+N',
       macShortcut: 'Cmd+Shift+N',
       execute: () => handlers.newWindow(),
@@ -254,7 +254,7 @@ export function registerIdeCommands(
       id: 'file.exit',
       title: 'Exit',
       category: 'File',
-      description: 'Exit FORGEMIND application',
+      description: 'Exit ForgeX application',
       execute: () => handlers.exitApp(),
     },
     ...(ORDERED_FILE_ACTION_SPECS.filter((s) =>

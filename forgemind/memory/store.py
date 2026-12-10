@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import re
 import sqlite3
+from contextlib import closing
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -27,7 +28,7 @@ class MemoryStore:
         return conn
 
     def _init_schema(self) -> None:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             conn.execute(
                 """
                 CREATE TABLE IF NOT EXISTS verified_outcomes (
@@ -65,7 +66,7 @@ class MemoryStore:
             raise ValueError("MemoryStore refuses unverified outcomes; all verifier checks must pass.")
         now = datetime.now(timezone.utc).isoformat()
         ev_json = json.dumps([e.model_dump() for e in evidence])
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             cur = conn.execute(
                 "INSERT INTO verified_outcomes (task, patch, evidence_json, verdict, source, created_at) VALUES (?, ?, ?, ?, ?, ?)",
                 (task, patch, ev_json, verdict, source, now),
@@ -74,7 +75,9 @@ class MemoryStore:
 
     def recall(self, query: str, k: int = 5) -> list[dict[str, Any]]:
         q_terms = set(re.findall(r"[A-Za-z0-9_]+", query.lower()))
-        with self._connect() as conn:
+        if not q_terms:
+            return []
+        with closing(self._connect()) as conn:
             rows = conn.execute("SELECT * FROM verified_outcomes ORDER BY id DESC").fetchall()
 
         scored: list[tuple[int, dict[str, Any]]] = []
@@ -83,14 +86,15 @@ class MemoryStore:
             item["evidence"] = json.loads(item.pop("evidence_json"))
             text_terms = set(re.findall(r"[A-Za-z0-9_]+", f"{item['task']} {item['patch']}".lower()))
             overlap = len(q_terms & text_terms)
-            scored.append((overlap, item))
+            if overlap > 0:
+                scored.append((overlap, item))
 
         scored.sort(key=lambda pair: (-pair[0], -pair[1]["id"]))
         return [item for _, item in scored[:k]]
 
     def set_preference(self, key: str, value: str, source: str = "user") -> None:
         now = datetime.now(timezone.utc).isoformat()
-        with self._connect() as conn:
+        with closing(self._connect()) as conn, conn:
             conn.execute(
                 "INSERT INTO preferences (key, value, source, updated_at) VALUES (?, ?, ?, ?) "
                 "ON CONFLICT(key) DO UPDATE SET value=excluded.value, source=excluded.source, updated_at=excluded.updated_at",
@@ -98,5 +102,5 @@ class MemoryStore:
             )
 
     def list_preferences(self) -> list[dict[str, Any]]:
-        with self._connect() as conn:
+        with closing(self._connect()) as conn:
             return [dict(r) for r in conn.execute("SELECT * FROM preferences ORDER BY key").fetchall()]

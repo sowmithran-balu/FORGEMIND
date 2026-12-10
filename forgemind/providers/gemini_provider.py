@@ -35,16 +35,33 @@ class GeminiProvider(LLMProvider):
         client = genai.Client(api_key=api_key)
         model = str(opts.get("model") or self.default_model)
 
-        system_parts = [m["content"] for m in messages if m.get("role") == "system"]
-        user_turns = [m["content"] for m in messages if m.get("role") != "system"]
-        prompt = "\n\n".join(user_turns)
+        system_parts = [m.get("content", "") for m in messages if m.get("role") == "system" and m.get("content")]
+        non_system = [m for m in messages if m.get("role") != "system"]
+        if len(non_system) == 1 and non_system[0].get("role", "user") == "user":
+            prompt = non_system[0].get("content", "")
+        else:
+            prompt = "\n\n".join(
+                f"{str(m.get('role', 'user')).upper()}: {m.get('content', '')}"
+                for m in non_system
+            )
 
         cfg = types.GenerateContentConfig(
             system_instruction="\n\n".join(system_parts) if system_parts else None,
             temperature=float(opts.get("temperature", 0.2)),
         )
         resp = client.models.generate_content(model=model, contents=prompt, config=cfg)
-        text = resp.text or ""
+        try:
+            text = resp.text or ""
+        except ValueError:
+            candidates = getattr(resp, "candidates", None) or []
+            parts_text: list[str] = []
+            for cand in candidates:
+                content = getattr(cand, "content", None)
+                for part in getattr(content, "parts", None) or []:
+                    part_text = getattr(part, "text", None)
+                    if part_text:
+                        parts_text.append(str(part_text))
+            text = "\n".join(parts_text)
         usage = getattr(resp, "usage_metadata", None)
         return ProviderResponse(
             content=text,

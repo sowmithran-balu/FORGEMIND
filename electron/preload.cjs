@@ -72,8 +72,6 @@ contextBridge.exposeInMainWorld('forgemind', {
     setZoomLevel: (level) => ipcRenderer.invoke('window:setZoomLevel', level),
     exit: () => ipcRenderer.invoke('app:exit'),
     openExternal: (url) => ipcRenderer.invoke('shell:openExternal', url),
-    setMaterial: (material) => ipcRenderer.invoke('window:setMaterial', material),
-    getMaterialClass: () => ipcRenderer.invoke('window:getMaterialClass'),
   },
   workspace: {
     getInitial: () => ipcRenderer.invoke('workspace:getInitial'),

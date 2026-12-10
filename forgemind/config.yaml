@@ -20,6 +20,7 @@ routing:
     primary: gemini
     fallback: [local_instruct, local_gpt, mock]
     preference: quality
+    model_override: gemini-3.1-pro-preview
   codegen:
     primary: gemini
     fallback: [local_instruct, local_gpt, mock]

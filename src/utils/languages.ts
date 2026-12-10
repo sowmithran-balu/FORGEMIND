@@ -143,17 +143,17 @@ export function detectMonacoLanguage(fileName: string): string {
 
 export function getFileBadge(fileName: string): { tag: string; colorClass: string } {
   const lower = fileName.toLowerCase();
-  if (lower.endsWith('.tsx')) return { tag: 'TSX', colorClass: 'text-[var(--cobalt-text)]' };
-  if (lower.endsWith('.ts')) return { tag: 'TS', colorClass: 'text-[var(--cobalt-text)]' };
-  if (lower.endsWith('.jsx')) return { tag: 'JSX', colorClass: 'text-[var(--cobalt-text)]' };
+  if (lower.endsWith('.tsx')) return { tag: 'TSX', colorClass: 'text-[#00E5FF]' };
+  if (lower.endsWith('.ts')) return { tag: 'TS', colorClass: 'text-[#38BDF8]' };
+  if (lower.endsWith('.jsx')) return { tag: 'JSX', colorClass: 'text-[#A78BFA]' };
   if (lower.endsWith('.js') || lower.endsWith('.cjs') || lower.endsWith('.mjs'))
-    return { tag: 'JS', colorClass: 'text-[var(--text-1)]' };
-  if (lower.endsWith('.json')) return { tag: 'JSON', colorClass: 'text-[var(--text-2)]' };
-  if (lower.endsWith('.css') || lower.endsWith('.scss')) return { tag: 'CSS', colorClass: 'text-[var(--cobalt-text)]' };
-  if (lower.endsWith('.md')) return { tag: 'MD', colorClass: 'text-[var(--text-2)]' };
-  if (lower.endsWith('.html')) return { tag: 'HTML', colorClass: 'text-[var(--text-1)]' };
-  if (lower.endsWith('.py')) return { tag: 'PY', colorClass: 'text-[var(--cobalt-text)]' };
-  return { tag: 'FILE', colorClass: 'text-[var(--text-3)]' };
+    return { tag: 'JS', colorClass: 'text-[#FBBF24]' };
+  if (lower.endsWith('.json')) return { tag: 'JSON', colorClass: 'text-[#34D399]' };
+  if (lower.endsWith('.css') || lower.endsWith('.scss')) return { tag: 'CSS', colorClass: 'text-[#818CF8]' };
+  if (lower.endsWith('.md')) return { tag: 'MD', colorClass: 'text-[#94A3B8]' };
+  if (lower.endsWith('.html')) return { tag: 'HTML', colorClass: 'text-[#FB923C]' };
+  if (lower.endsWith('.py')) return { tag: 'PY', colorClass: 'text-[#60A5FA]' };
+  return { tag: 'FILE', colorClass: 'text-[#64748B]' };
 }
 
 export function formatBytes(bytes: number): string {

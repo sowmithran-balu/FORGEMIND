@@ -8,7 +8,7 @@ export interface IdeProfile {
 const PROFILES_KEY = 'forgemind.profiles.v1';
 
 const DEFAULT_PROFILES: IdeProfile[] = [
-  { id: 'default', name: 'Default', description: 'Standard FORGEMIND IDE configuration' },
+  { id: 'default', name: 'Default', description: 'Standard ForgeX IDE configuration' },
   { id: 'ai-systems', name: 'AI Systems Engineering', description: 'Full workbench with Assistant & Telemetry active' },
   { id: 'minimal', name: 'Minimal Focus', description: 'Clean editor profile with compact layout' },
 ];
@@ -24,7 +24,7 @@ export function loadProfiles(): IdeProfile[] {
   }
 }
 
-export function createProfile(name: string, description = 'Custom FORGEMIND profile'): IdeProfile[] {
+export function createProfile(name: string, description = 'Custom ForgeX profile'): IdeProfile[] {
   const existing = loadProfiles();
   const id = name
     .trim()

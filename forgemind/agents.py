@@ -21,6 +21,7 @@ class PlanStep(BaseModel):
 class ExecutionPlan(BaseModel):
     goal: str
     steps: list[PlanStep] = Field(default_factory=list)
+    tokens_used: int = 0
 
 
 class PatchProposal(BaseModel):
@@ -44,20 +45,37 @@ class CriticVerdict(BaseModel):
     tokens_used: int = 0
 
 
-def _extract_json_dict(raw: str) -> dict[str, Any]:
-    text = raw.strip()
-    fence = re.search(r"```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```", text)
-    if fence:
-        text = fence.group(1).strip()
-    start = text.find("{")
-    end = text.rfind("}")
-    if start == -1 or end == -1 or end <= start:
-        return {}
+def _try_parse_json_dict(text: str) -> dict[str, Any] | None:
+    stripped = text.strip()
+    if not stripped:
+        return None
     try:
-        parsed = json.loads(text[start : end + 1])
-        return parsed if isinstance(parsed, dict) else {}
-    except Exception:
+        parsed = json.loads(stripped)
+        if isinstance(parsed, dict):
+            return parsed
+    except json.JSONDecodeError:
+        pass
+    decoder = json.JSONDecoder()
+    for idx, ch in enumerate(stripped):
+        if ch != "{":
+            continue
+        try:
+            parsed, _ = decoder.raw_decode(stripped, idx)
+            if isinstance(parsed, dict):
+                return parsed
+        except json.JSONDecodeError:
+            continue
+    return None
+
+
+def _extract_json_dict(raw: str) -> dict[str, Any]:
+    if not raw:
         return {}
+    for fence in re.finditer(r"```(?:json)?\s*\r?\n([\s\S]*?)\r?\n```", raw):
+        parsed = _try_parse_json_dict(fence.group(1))
+        if parsed is not None:
+            return parsed
+    return _try_parse_json_dict(raw) or {}
 
 
 class PlannerAgent:
@@ -79,21 +97,28 @@ class PlannerAgent:
         ]
         resp = self.router.route("planning", messages, role="Planner")
         data = _extract_json_dict(resp.content)
-        raw_steps = data.get("steps") or []
+        raw_steps = data.get("steps")
         steps: list[PlanStep] = []
-        for idx, s in enumerate(raw_steps, start=1):
-            if isinstance(s, dict):
-                steps.append(
-                    PlanStep(
-                        step_id=str(s.get("step_id") or f"s{idx}"),
-                        description=str(s.get("description") or task),
-                        target_files=[str(f) for f in (s.get("target_files") or [])],
-                        acceptance_criteria=[str(a) for a in (s.get("acceptance_criteria") or [])],
+        if isinstance(raw_steps, list):
+            for idx, s in enumerate(raw_steps, start=1):
+                if isinstance(s, dict):
+                    raw_targets = s.get("target_files")
+                    raw_criteria = s.get("acceptance_criteria")
+                    steps.append(
+                        PlanStep(
+                            step_id=str(s.get("step_id") or f"s{idx}"),
+                            description=str(s.get("description") or task),
+                            target_files=[str(f) for f in raw_targets] if isinstance(raw_targets, list) else [],
+                            acceptance_criteria=[str(a) for a in raw_criteria] if isinstance(raw_criteria, list) else [],
+                        )
                     )
-                )
         if not steps:
             steps = [PlanStep(step_id="s1", description=task, acceptance_criteria=["Verification checks pass"])]
-        return ExecutionPlan(goal=task, steps=steps)
+        return ExecutionPlan(
+            goal=task,
+            steps=steps,
+            tokens_used=resp.input_tokens + resp.output_tokens,
+        )
 
 
 class GeneratorAgent:
@@ -128,11 +153,16 @@ class GeneratorAgent:
         ]
         resp = self.router.route("codegen", messages, role="Generator")
         data = _extract_json_dict(resp.content)
-        files = {
-            str(k).replace("\\", "/").lstrip("/"): str(v)
-            for k, v in (data.get("files") or {}).items()
-            if isinstance(k, str) and isinstance(v, str)
-        }
+        raw_files = data.get("files")
+        files = (
+            {
+                str(k).replace("\\", "/"): str(v)
+                for k, v in raw_files.items()
+                if isinstance(k, str) and isinstance(v, str)
+            }
+            if isinstance(raw_files, dict)
+            else {}
+        )
         return PatchProposal(
             summary=str(data.get("summary") or f"Patch for {step.step_id}"),
             files=files,
@@ -169,22 +199,40 @@ class CriticAgent:
         ]
         resp = self.router.route("review", messages, role="Critic")
         data = _extract_json_dict(resp.content)
+        raw_issues = data.get("issues")
         issues: list[CriticFinding] = []
-        for raw_issue in data.get("issues") or []:
-            if isinstance(raw_issue, dict) and raw_issue.get("issue"):
-                issues.append(
-                    CriticFinding(
-                        severity=str(raw_issue.get("severity") or "medium"),
-                        issue=str(raw_issue["issue"]),
-                        file=str(raw_issue.get("file") or ""),
+        if isinstance(raw_issues, list):
+            for raw_issue in raw_issues:
+                if isinstance(raw_issue, dict) and raw_issue.get("issue"):
+                    issues.append(
+                        CriticFinding(
+                            severity=str(raw_issue.get("severity") or "medium"),
+                            issue=str(raw_issue["issue"]),
+                            file=str(raw_issue.get("file") or ""),
+                        )
                     )
-                )
-            elif isinstance(raw_issue, str):
-                issues.append(CriticFinding(issue=raw_issue))
+                elif isinstance(raw_issue, str) and raw_issue.strip():
+                    issues.append(CriticFinding(issue=raw_issue))
+        raw_counterexamples = data.get("counterexamples")
+        counterexamples = (
+            [str(c) for c in raw_counterexamples]
+            if isinstance(raw_counterexamples, list)
+            else []
+        )
+        has_blocking_issue = any(
+            i.severity.strip().lower() in {"high", "critical"} for i in issues
+        )
+        has_explicit_approval = "approved" in data
+        approved = has_explicit_approval and bool(data.get("approved", False)) and not has_blocking_issue
+        default_reason = (
+            "Approved"
+            if approved
+            else ("Invalid or unparseable critic response" if not has_explicit_approval else "Issues found")
+        )
         return CriticVerdict(
-            approved=bool(data.get("approved", True)) and not any(i.severity == "critical" for i in issues),
+            approved=approved,
             issues=issues,
-            counterexamples=[str(c) for c in (data.get("counterexamples") or [])],
-            reason=str(data.get("reason") or ("Approved" if not issues else "Issues found")),
+            counterexamples=counterexamples,
+            reason=str(data.get("reason") or default_reason),
             tokens_used=resp.input_tokens + resp.output_tokens,
         )

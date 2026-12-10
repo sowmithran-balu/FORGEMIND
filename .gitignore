@@ -16,3 +16,4 @@ __pycache__
 *.db-wal
 lm-from-scratch/outputs/.mplconfig
 omg
+*.vsix

@@ -15,7 +15,7 @@ import type { RecentEntry } from '../../core/services/RecentItemsService';
 import { WALKTHROUGH_CATALOG } from '../../renderer/commands/helpActions';
 import { isMacPlatform } from '../../core/commands/ShortcutParser';
 
-const PLAYGROUND_INITIAL_CODE = `// Welcome to the FORGEMIND Interactive Editor Playground!
+const PLAYGROUND_INITIAL_CODE = `// Welcome to the ForgeX Interactive Editor Playground!
 // Practice essential keyboard shortcuts directly inside this buffer:
 //   Multi-cursor:  Ctrl+Alt+Up/Down  or  Ctrl+D (Add Next Occurrence)
 //   Move lines:    Alt+Up / Alt+Down    Copy line: Shift+Alt+Down
@@ -94,13 +94,13 @@ export const WelcomeEditorView: React.FC<WelcomeEditorViewProps> = ({
       { title: 'Toggle Breakpoint', keys: 'F9' },
     ];
     return (
-      <div className="flex h-full flex-col bg-[var(--bg-deep)] text-[var(--text-1)]">
-        <div className="flex shrink-0 items-center justify-between border-b border-[var(--glass-border-subtle)] px-5 py-3">
+      <div className="flex h-full flex-col bg-[#1E1E1E] text-[#D4D4D8]">
+        <div className="flex shrink-0 items-center justify-between border-b border-[#2D2D30] bg-[#252526] px-4 py-2.5">
           <div className="flex items-center gap-2.5">
-            <Code2 className="h-4 w-4 text-[var(--cobalt-text)]" />
+            <Code2 className="h-4 w-4 text-[#4EC9B0]" />
             <div>
-              <h2 className="lg-panel-title">Interactive editor playground</h2>
-              <p className="text-[11.5px] text-[var(--text-2)]">
+              <h2 className="text-[13px] font-semibold text-white">Interactive Editor Playground</h2>
+              <p className="text-[11px] text-[#9CA3AF]">
                 Experiment with Monaco shortcuts, multi-cursor selection, and code folding.
               </p>
             </div>
@@ -111,21 +111,21 @@ export const WelcomeEditorView: React.FC<WelcomeEditorViewProps> = ({
               setPlaygroundCode(PLAYGROUND_INITIAL_CODE);
               setPlaygroundVersion((v) => v + 1);
             }}
-            className="lg-btn-secondary flex items-center gap-1.5 px-3 py-1 text-[11.5px]"
+            className="flex items-center gap-1.5 rounded border border-[#3C3C3C] bg-[#2D3038] px-3 py-1 text-[11.5px] text-[#E4E4E7] hover:bg-[#3A3E47]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
-            <span>Reset playground</span>
+            <span>Reset Playground</span>
           </button>
         </div>
 
-        <div className="grid shrink-0 grid-cols-2 gap-2.5 border-b border-[var(--glass-border-subtle)] px-5 py-3 sm:grid-cols-4">
+        <div className="grid shrink-0 grid-cols-2 gap-2 border-b border-[#2D2D30] bg-[#19191B] px-4 py-2.5 sm:grid-cols-4">
           {shortcuts.map((sc) => (
             <div
               key={sc.title}
-              className="flex items-center justify-between rounded-[14px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3 py-1.5 text-[11.5px]"
+              className="flex items-center justify-between rounded border border-[#2B2D33] bg-[#212328] px-2.5 py-1.5 text-[11px]"
             >
-              <span className="truncate text-[var(--text-1)]">{sc.title}</span>
-              <span className="ml-2 shrink-0 rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 font-mono text-[10.5px] text-[var(--cobalt-text)]">
+              <span className="truncate text-[#CCCCCC]">{sc.title}</span>
+              <span className="ml-2 shrink-0 rounded bg-[#141518] px-1.5 py-0.5 font-mono text-[10px] text-[#9CDCFE]">
                 {sc.keys}
               </span>
             </div>
@@ -136,7 +136,7 @@ export const WelcomeEditorView: React.FC<WelcomeEditorViewProps> = ({
           <Editor
             key={playgroundVersion}
             height="100%"
-            theme="antigravity-dark"
+            theme="vs-dark"
             language="typescript"
             value={playgroundCode}
             onChange={(val) => setPlaygroundCode(val ?? '')}
@@ -159,25 +159,25 @@ export const WelcomeEditorView: React.FC<WelcomeEditorViewProps> = ({
       (s) => walkthroughDoneSteps[s.id]
     ).length;
     return (
-      <div className="h-full overflow-y-auto bg-[var(--bg-deep)] px-8 py-8 text-[var(--text-1)]">
+      <div className="h-full overflow-y-auto bg-[#1E1E1E] px-8 py-8 text-[#D4D4D8]">
         <div className="mx-auto max-w-3xl">
           <button
             type="button"
             onClick={() => onRunCommand('help.welcome')}
-            className="mb-4 rounded-full px-2.5 py-1 text-[12px] text-[var(--cobalt-text)] hover:bg-[var(--surface-hover)]"
+            className="mb-4 text-[12px] text-[#60A5FA] hover:underline"
           >
-            &larr; Back to welcome
+            &larr; Back to Welcome
           </button>
-          <div className="flex items-start justify-between gap-4 border-b border-[var(--glass-border-subtle)] pb-4">
+          <div className="flex items-start justify-between gap-4 border-b border-[#2D2D30] pb-4">
             <div>
-              <div className="flex items-center gap-2 text-[12px] font-semibold text-[var(--cobalt-text)]">
+              <div className="flex items-center gap-2 text-[11px] font-medium uppercase tracking-wider text-[#60A5FA]">
                 <BookOpen className="h-3.5 w-3.5" />
                 <span>Walkthrough</span>
               </div>
-              <h1 className="mt-1 text-2xl font-bold tracking-tight text-[var(--text-1)]">{activeWalkthrough.title}</h1>
-              <p className="mt-1 text-[13px] text-[var(--text-2)]">{activeWalkthrough.description}</p>
+              <h1 className="mt-1 text-2xl font-semibold text-white">{activeWalkthrough.title}</h1>
+              <p className="mt-1 text-[13px] text-[#9CA3AF]">{activeWalkthrough.description}</p>
             </div>
-            <div className="rounded-full border border-[var(--glass-border)] bg-[var(--surface-subtle)] px-3 py-1 font-mono text-[12px] text-[var(--cobalt-text)]">
+            <div className="rounded-md border border-[#323640] bg-[#25272E] px-3 py-1.5 text-[12px] font-mono text-[#9CDCFE]">
               {completedCount} / {activeWalkthrough.steps.length} done
             </div>
           </div>
@@ -188,28 +188,28 @@ export const WelcomeEditorView: React.FC<WelcomeEditorViewProps> = ({
               return (
                 <div
                   key={step.id}
-                  className={`rounded-[20px] border p-4 transition-colors ${
+                  className={`rounded-lg border p-4 transition-colors ${
                     done
-                      ? 'border-[var(--lime-border)] bg-[var(--lime-soft)]'
-                      : 'border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] hover:border-[var(--cobalt-border)]'
+                      ? 'border-emerald-700/50 bg-[#1B2521]'
+                      : 'border-[#2E3138] bg-[#23252B] hover:border-[#3E434E]'
                   }`}
                 >
                   <div className="flex items-start gap-3">
                     <button
                       type="button"
                       onClick={() => onToggleWalkthroughStep(step.id)}
-                      className="mt-0.5 shrink-0 text-[var(--text-2)] hover:text-[var(--text-1)]"
+                      className="mt-0.5 shrink-0 text-[#9CA3AF] hover:text-white"
                       aria-label={done ? 'Mark incomplete' : 'Mark complete'}
                     >
                       {done ? (
-                        <CheckCircle2 className="h-5 w-5 text-[var(--lime)]" />
+                        <CheckCircle2 className="h-5 w-5 text-emerald-400" />
                       ) : (
                         <Circle className="h-5 w-5" />
                       )}
                     </button>
                     <div className="min-w-0 flex-1">
-                      <div className="text-[14px] font-semibold text-[var(--text-1)]">{step.title}</div>
-                      <div className="mt-1 text-[12.5px] text-[var(--text-2)]">{step.detail}</div>
+                      <div className="text-[14px] font-medium text-white">{step.title}</div>
+                      <div className="mt-1 text-[12.5px] text-[#9CA3AF]">{step.detail}</div>
                       <div className="mt-3 flex items-center gap-2">
                         <button
                           type="button"
@@ -217,17 +217,17 @@ export const WelcomeEditorView: React.FC<WelcomeEditorViewProps> = ({
                             if (!done) onToggleWalkthroughStep(step.id);
                             onRunCommand(step.actionId);
                           }}
-                          className="lg-btn-cobalt inline-flex items-center gap-1.5 px-3.5 py-1 text-[12px]"
+                          className="inline-flex items-center gap-1.5 rounded bg-[#0078D4] px-3 py-1 text-[12px] text-white hover:bg-[#1084DD]"
                         >
                           <Play className="h-3 w-3" />
-                          <span>Try now</span>
+                          <span>Try Now</span>
                         </button>
                         <button
                           type="button"
                           onClick={() => onToggleWalkthroughStep(step.id)}
-                          className="lg-btn-secondary px-3 py-1 text-[11.5px]"
+                          className="rounded border border-[#3C3C3C] px-2.5 py-1 text-[11.5px] text-[#CCCCCC] hover:bg-[#2F323B]"
                         >
-                          {done ? 'Completed' : 'Mark done'}
+                          {done ? 'Completed' : 'Mark Done'}
                         </button>
                       </div>
                     </div>
@@ -242,15 +242,15 @@ export const WelcomeEditorView: React.FC<WelcomeEditorViewProps> = ({
   }
 
   return (
-    <div className="h-full overflow-y-auto bg-[var(--bg-deep)] px-8 py-10 text-[var(--text-1)]">
+    <div className="h-full overflow-y-auto bg-[#1E1E1E] px-8 py-10 text-[#D4D4D8]">
       <div className="mx-auto max-w-4xl">
         <div className="mb-8">
-          <div className="flex items-center gap-2 text-[12px] font-semibold text-[var(--cobalt-text)]">
+          <div className="flex items-center gap-2 text-[12px] font-medium text-[#60A5FA]">
             <Sparkles className="h-4 w-4" />
-            <span>FORGEMIND IDE</span>
+            <span>ForgeX IDE</span>
           </div>
-          <h1 className="mt-1 text-3xl font-bold tracking-tight text-[var(--text-1)]">Welcome to FORGEMIND</h1>
-          <p className="mt-1 text-[13.5px] text-[var(--text-2)]">
+          <h1 className="mt-1 text-3xl font-light tracking-tight text-white">Welcome to ForgeX</h1>
+          <p className="mt-1 text-[13.5px] text-[#9CA3AF]">
             Editing evolved — local-first workspace, integrated debugger, task runner, and Gemini agent runtime.
           </p>
         </div>
@@ -258,39 +258,43 @@ export const WelcomeEditorView: React.FC<WelcomeEditorViewProps> = ({
         <div className="grid gap-8 md:grid-cols-2">
           <div className="space-y-7">
             <section>
-              <h2 className="lg-section-label mb-3">Start</h2>
+              <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+                Start
+              </h2>
               <div className="space-y-1.5">
                 <button
                   type="button"
                   onClick={onNewFile}
-                  className="flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-[13px] font-medium text-[var(--cobalt-text)] hover:bg-[var(--surface-hover)]"
+                  className="flex w-full items-center gap-2.5 rounded px-2.5 py-1.5 text-left text-[13px] text-[#60A5FA] hover:bg-[#25272D]"
                 >
                   <FilePlus2 className="h-4 w-4 shrink-0" />
-                  <span>New file...</span>
+                  <span>New File...</span>
                 </button>
                 <button
                   type="button"
                   onClick={onOpenFile}
-                  className="flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-[13px] font-medium text-[var(--cobalt-text)] hover:bg-[var(--surface-hover)]"
+                  className="flex w-full items-center gap-2.5 rounded px-2.5 py-1.5 text-left text-[13px] text-[#60A5FA] hover:bg-[#25272D]"
                 >
                   <Code2 className="h-4 w-4 shrink-0" />
-                  <span>Open file...</span>
+                  <span>Open File...</span>
                 </button>
                 <button
                   type="button"
                   onClick={onOpenFolder}
-                  className="flex w-full items-center gap-2.5 rounded-full px-3 py-2 text-left text-[13px] font-medium text-[var(--cobalt-text)] hover:bg-[var(--surface-hover)]"
+                  className="flex w-full items-center gap-2.5 rounded px-2.5 py-1.5 text-left text-[13px] text-[#60A5FA] hover:bg-[#25272D]"
                 >
                   <FolderOpen className="h-4 w-4 shrink-0" />
-                  <span>Open folder...</span>
+                  <span>Open Folder...</span>
                 </button>
               </div>
             </section>
 
             <section>
-              <h2 className="lg-section-label mb-3">Recent</h2>
+              <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+                Recent
+              </h2>
               {recentEntries.length === 0 ? (
-                <p className="text-[12.5px] text-[var(--text-3)]">No recent files or folders yet.</p>
+                <p className="text-[12.5px] text-[#6B7280]">No recent files or folders yet.</p>
               ) : (
                 <div className="space-y-1">
                   {recentEntries.slice(0, 8).map((entry) => (
@@ -298,10 +302,10 @@ export const WelcomeEditorView: React.FC<WelcomeEditorViewProps> = ({
                       key={`${entry.kind}-${entry.path}`}
                       type="button"
                       onClick={() => onOpenRecent(entry.path, entry.kind)}
-                      className="flex w-full items-baseline justify-between gap-3 rounded-full px-3 py-1.5 text-left text-[12.5px] hover:bg-[var(--surface-hover)]"
+                      className="flex w-full items-baseline justify-between gap-3 rounded px-2.5 py-1 text-left text-[12.5px] hover:bg-[#25272D]"
                     >
-                      <span className="truncate font-medium text-[var(--cobalt-text)]">{entry.label}</span>
-                      <span className="truncate font-mono text-[11px] text-[var(--text-3)]">{entry.path}</span>
+                      <span className="truncate font-medium text-[#60A5FA]">{entry.label}</span>
+                      <span className="truncate font-mono text-[11px] text-[#6B7280]">{entry.path}</span>
                     </button>
                   ))}
                 </div>
@@ -310,8 +314,10 @@ export const WelcomeEditorView: React.FC<WelcomeEditorViewProps> = ({
           </div>
 
           <section>
-            <h2 className="lg-section-label mb-3">Walkthroughs</h2>
-            <div className="space-y-3">
+            <h2 className="mb-3 text-[13px] font-semibold uppercase tracking-wider text-[#9CA3AF]">
+              Walkthroughs
+            </h2>
+            <div className="space-y-2.5">
               {WALKTHROUGH_CATALOG.map((w) => {
                 const doneCount = w.steps.filter((s) => walkthroughDoneSteps[s.id]).length;
                 const pct = Math.round((doneCount / w.steps.length) * 100);
@@ -320,20 +326,17 @@ export const WelcomeEditorView: React.FC<WelcomeEditorViewProps> = ({
                     key={w.id}
                     type="button"
                     onClick={() => onSelectWalkthrough(w.id)}
-                    className="block w-full rounded-[20px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-4 text-left transition-colors hover:border-[var(--cobalt-border)] hover:bg-[var(--surface-hover)]"
+                    className="block w-full rounded-lg border border-[#2C2F36] bg-[#23252B] p-3.5 text-left hover:border-[#0078D4] hover:bg-[#262932]"
                   >
                     <div className="flex items-center justify-between gap-2">
-                      <span className="text-[13.5px] font-semibold text-[var(--text-1)]">{w.title}</span>
-                      <span className="font-mono text-[11px] text-[var(--cobalt-text)]">{pct}%</span>
+                      <span className="text-[13.5px] font-medium text-white">{w.title}</span>
+                      <span className="font-mono text-[11px] text-[#9CDCFE]">{pct}%</span>
                     </div>
-                    <p className="mt-1 text-[12px] text-[var(--text-2)]">{w.description}</p>
-                    <div className="mt-3 h-[6px] w-full overflow-hidden rounded-full bg-[var(--surface-tile)]">
+                    <p className="mt-1 text-[12px] text-[#9CA3AF]">{w.description}</p>
+                    <div className="mt-2.5 h-1 w-full overflow-hidden rounded-full bg-[#181A1F]">
                       <div
-                        className="h-full rounded-full"
-                        style={{
-                          width: `${pct}%`,
-                          background: 'linear-gradient(90deg, var(--cobalt), var(--lime))',
-                        }}
+                        className="h-full bg-[#0078D4] transition-all"
+                        style={{ width: `${pct}%` }}
                       />
                     </div>
                   </button>
@@ -343,26 +346,26 @@ export const WelcomeEditorView: React.FC<WelcomeEditorViewProps> = ({
               <button
                 type="button"
                 onClick={() => onRunCommand('help.playground')}
-                className="flex w-full items-center justify-between rounded-[20px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-4 py-3 text-left transition-colors hover:border-[var(--cobalt-border)] hover:bg-[var(--surface-hover)]"
+                className="flex w-full items-center justify-between rounded-lg border border-[#2C2F36] bg-[#202227] px-3.5 py-2.5 text-left hover:border-[#4EC9B0]"
               >
                 <div>
-                  <div className="text-[13px] font-semibold text-[var(--text-1)]">Interactive editor playground</div>
-                  <div className="text-[11.5px] text-[var(--text-2)]">
+                  <div className="text-[13px] font-medium text-white">Interactive Editor Playground</div>
+                  <div className="text-[11.5px] text-[#9CA3AF]">
                     Try multi-cursor, Emmet, and shortcuts hands-on
                   </div>
                 </div>
-                <Code2 className="h-4 w-4 text-[var(--cobalt-text)]" />
+                <Code2 className="h-4 w-4 text-[#4EC9B0]" />
               </button>
             </div>
           </section>
         </div>
 
-        <label className="mt-10 inline-flex cursor-pointer items-center gap-2 text-[12px] text-[var(--text-2)] hover:text-[var(--text-1)]">
+        <label className="mt-10 inline-flex cursor-pointer items-center gap-2 text-[12px] text-[#9CA3AF] hover:text-[#D4D4D8]">
           <input
             type="checkbox"
             checked={showWelcomeOnStartup}
             onChange={(e) => onToggleWelcomeOnStartup(e.target.checked)}
-            className="h-3.5 w-3.5 accent-[var(--cobalt)]"
+            className="h-3.5 w-3.5 accent-[#0078D4]"
           />
           <span>Show welcome page on startup</span>
         </label>

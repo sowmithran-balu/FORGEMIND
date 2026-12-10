@@ -27,7 +27,6 @@ import {
 import { engineClient } from '../../services/engineClient';
 import type { DebugConsoleEntry } from '../../core/services/DebugService';
 import type { DiagnosticItem } from '../../types/forgemind';
-import { getXtermThemeColors } from '../../styles/themeRuntime';
 
 interface TerminalSessionTab {
   id: string;
@@ -245,10 +244,23 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
 
       const term = new XTerm({
         cursorBlink: true,
-        fontFamily: '"SF Mono", ui-monospace, Menlo, "JetBrains Mono", monospace',
+        fontFamily: "'JetBrains Mono', 'Cascadia Code', Consolas, monospace",
         fontSize: 12.5,
         lineHeight: 1.45,
-        theme: getXtermThemeColors(),
+        theme: {
+          background: '#181818',
+          foreground: '#CCCCCC',
+          cursor: '#AEAFAD',
+          selectionBackground: 'rgba(38, 79, 120, 0.5)',
+          black: '#181818',
+          brightBlack: '#6E7681',
+          blue: '#3794FF',
+          cyan: '#4EC9B0',
+          green: '#6A9955',
+          yellow: '#DCDCAA',
+          red: '#F14C4C',
+          magenta: '#C586C0',
+        },
       });
       const fit = new FitAddon();
       const search = new SearchAddon();
@@ -311,9 +323,9 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
       } else {
         let lineBuf = '';
         let busy = false;
-        const prompt = () => term.write('\r\n\x1b[38;2;212;255;36mforgemind>\x1b[0m ');
-        term.writeln('\x1b[38;2;120;169;242mFORGEMIND integrated runner shell\x1b[0m');
-        term.write('\x1b[38;2;212;255;36mforgemind>\x1b[0m ');
+        const prompt = () => term.write('\r\n\x1b[36mforgex>\x1b[0m ');
+        term.writeln('\x1b[38;5;75mForgeX Integrated Runner Shell\x1b[0m');
+        term.write('\x1b[36mforgex>\x1b[0m ');
         term.onData((data) => {
           if (busy) return;
           if (data === '\r') {
@@ -321,12 +333,12 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
             lineBuf = '';
             term.write('\r\n');
             if (!cmdLine) {
-              term.write('\x1b[38;2;212;255;36mforgemind>\x1b[0m ');
+              term.write('\x1b[36mforgex>\x1b[0m ');
               return;
             }
             if (cmdLine === 'clear' || cmdLine === 'cls') {
               term.clear();
-              term.write('\x1b[38;2;212;255;36mforgemind>\x1b[0m ');
+              term.write('\x1b[36mforgemind>\x1b[0m ');
               return;
             }
             const parts =
@@ -529,47 +541,58 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
   };
 
   return (
-    <div data-focus-zone="terminal" className="lg-panel-solid flex h-full flex-col overflow-hidden">
-      <div className="flex h-10 shrink-0 items-center justify-between gap-2 border-b border-[var(--glass-border-subtle)] px-3 select-none">
+    <div data-focus-zone="terminal" className="flex h-full flex-col bg-[#181818]">
+      <div className="flex h-7 shrink-0 items-center justify-between border-b border-[#2B2B2B] bg-[#181818] px-3 select-none">
         {!detachedOnly ? (
-          <div className="flex items-center gap-1.5">
-            {(
-              [
-                { id: 'problems', label: 'Problems', count: diagnostics.length },
-                { id: 'output', label: 'Output', count: outputLogs.length },
-                { id: 'debug-console', label: 'Debug console', count: debugConsoleEntries.length },
-                { id: 'terminal', label: 'Terminal', count: sessions.length },
-              ] as const
-            ).map((tab) => {
-              const active = activeBottomTab === tab.id;
-              return (
-                <button
-                  key={tab.id}
-                  type="button"
-                  onClick={() => setActiveBottomTab(tab.id)}
-                  className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-[12px] font-medium transition-colors ${
-                    active
-                      ? 'bg-[var(--surface-tab-active)] text-[var(--text-1)]'
-                      : 'text-[var(--text-2)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-1)]'
-                  }`}
-                >
-                  <span>{tab.label}</span>
-                  <span
-                    className={`inline-flex min-w-[18px] items-center justify-center rounded-full px-1.5 py-0.2 font-mono text-[10.5px] font-bold ${
-                      active
-                        ? 'bg-[var(--lime)] text-[var(--on-lime)]'
-                        : 'bg-[var(--surface-secondary)] text-[var(--text-2)]'
-                    }`}
-                  >
-                    {tab.count}
-                  </span>
-                </button>
-              );
-            })}
+          <div className="flex items-center gap-5">
+            <button
+              type="button"
+              onClick={() => setActiveBottomTab('problems')}
+              className={`border-b py-1 text-[11px] tracking-wide uppercase ${
+                activeBottomTab === 'problems'
+                  ? 'border-[#0078D4] text-[#FFFFFF]'
+                  : 'border-transparent text-[#868686] hover:text-[#CCCCCC]'
+              }`}
+            >
+              Problems ({diagnostics.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveBottomTab('output')}
+              className={`border-b py-1 text-[11px] tracking-wide uppercase ${
+                activeBottomTab === 'output'
+                  ? 'border-[#0078D4] text-[#FFFFFF]'
+                  : 'border-transparent text-[#868686] hover:text-[#CCCCCC]'
+              }`}
+            >
+              Output ({outputLogs.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveBottomTab('debug-console')}
+              className={`border-b py-1 text-[11px] tracking-wide uppercase ${
+                activeBottomTab === 'debug-console'
+                  ? 'border-[#0078D4] text-[#FFFFFF]'
+                  : 'border-transparent text-[#868686] hover:text-[#CCCCCC]'
+              }`}
+            >
+              Debug Console
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveBottomTab('terminal')}
+              className={`border-b py-1 text-[11px] tracking-wide uppercase ${
+                activeBottomTab === 'terminal'
+                  ? 'border-[#0078D4] text-[#FFFFFF]'
+                  : 'border-transparent text-[#868686] hover:text-[#CCCCCC]'
+              }`}
+            >
+              Terminal ({sessions.length})
+            </button>
           </div>
         ) : (
-          <div className="text-[12.5px] font-semibold text-[var(--text-1)]">
-            FORGEMIND standalone terminal
+          <div className="text-[11px] font-semibold tracking-wide uppercase text-[#E4E4E7]">
+            ForgeX Standalone Terminal
           </div>
         )}
 
@@ -577,10 +600,9 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
           {activeBottomTab === 'problems' && onRefreshDiagnostics && (
             <button
               type="button"
-              aria-label="Refresh workspace diagnostics"
-              title="Run workspace diagnostics (tsc + JSON)"
+              title="Run Workspace Diagnostics (tsc + JSON)"
               onClick={onRefreshDiagnostics}
-              className="rounded-full p-1.5 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+              className="rounded p-1 text-[#8A8F98] hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
             >
               <RefreshCw className="h-3.5 w-3.5" />
             </button>
@@ -589,10 +611,9 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
           {activeBottomTab === 'debug-console' && onClearDebugConsole && (
             <button
               type="button"
-              aria-label="Clear debug console"
-              title="Clear debug console"
+              title="Clear Debug Console"
               onClick={onClearDebugConsole}
-              className="rounded-full p-1.5 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+              className="rounded p-1 text-[#8A8F98] hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
             >
               <Trash2 className="h-3.5 w-3.5" />
             </button>
@@ -607,10 +628,10 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                 return (
                   <div
                     key={grp.id}
-                    className={`flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11.5px] ${
+                    className={`flex items-center gap-1 rounded px-2 py-0.5 text-[11px] ${
                       isGrpActive
-                        ? 'bg-[var(--cobalt-soft)] text-[var(--cobalt-text)]'
-                        : 'text-[var(--text-2)] hover:bg-[var(--surface-subtle)]'
+                        ? 'bg-[#262930] text-[#E4E4E7]'
+                        : 'text-[#8A8F98] hover:bg-[#23252C]'
                     }`}
                   >
                     {editingSessionId === firstPane.id ? (
@@ -632,7 +653,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                           if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
                           if (e.key === 'Escape') setEditingSessionId(null);
                         }}
-                        className="w-24 rounded-full bg-[var(--bg-deep)] px-2 text-[11px] text-[var(--text-1)] outline-none"
+                        className="w-24 rounded bg-[#181818] px-1 text-[11px] text-white outline-none"
                       />
                     ) : (
                       <button
@@ -642,17 +663,17 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                           setEditingSessionId(firstPane.id);
                           setRenameDraft(firstPane.label);
                         }}
-                        className="flex items-center gap-1.5"
+                        className="flex items-center gap-1"
                         title="Click to switch, double-click to rename"
                       >
                         {firstPane.isTask && (
                           <span
                             className={`inline-block h-1.5 w-1.5 rounded-full ${
                               firstPane.taskStatus === 'running'
-                                ? 'animate-pulse bg-[var(--lime)]'
+                                ? 'bg-amber-400 animate-pulse'
                                 : firstPane.taskStatus === 'completed'
-                                  ? 'bg-[var(--lime-dim)]'
-                                  : 'bg-[var(--cobalt-text)]'
+                                ? 'bg-emerald-400'
+                                : 'bg-rose-400'
                             }`}
                           />
                         )}
@@ -666,10 +687,9 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                     {sessions.length > 1 && grp.paneIds.length === 1 && (
                       <button
                         type="button"
-                        aria-label={`Close ${firstPane.label} session`}
                         onClick={() => void closeSession(firstPane.id)}
-                        title="Close session"
-                        className="rounded-full text-[var(--text-3)] hover:text-[var(--text-1)]"
+                        title="Close Session"
+                        className="text-[#717784] hover:text-[#E4E4E7]"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -680,14 +700,13 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
 
               <button
                 type="button"
-                aria-label="Find in terminal"
-                title="Find in terminal (Ctrl+F)"
+                title="Find in Terminal (Ctrl+F)"
                 onClick={() => {
                   setSearchOpen((prev) => !prev);
                   setTimeout(() => searchInputRef.current?.focus(), 10);
                 }}
-                className={`rounded-full p-1.5 hover:bg-[var(--surface-hover)] ${
-                  searchOpen ? 'text-[var(--cobalt-text)]' : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
+                className={`rounded p-1 hover:bg-[#2A2D34] ${
+                  searchOpen ? 'text-[#60A5FA]' : 'text-[#8A8F98] hover:text-[#E4E4E7]'
                 }`}
               >
                 <Search className="h-3.5 w-3.5" />
@@ -696,24 +715,22 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
               <div className="relative flex items-center">
                 <button
                   type="button"
-                  aria-label="New terminal"
-                  title="New terminal"
+                  title="New Terminal"
                   onClick={() => void spawnSession(defaultShell)}
-                  className="rounded-l-full p-1.5 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+                  className="rounded-l p-1 text-[#8A8F98] hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
                 >
                   <Plus className="h-3.5 w-3.5" />
                 </button>
                 <button
                   type="button"
-                  aria-label="Select shell profile"
-                  title="Select shell profile"
+                  title="Select Shell Profile"
                   onClick={() => setProfileMenuOpen((v) => !v)}
-                  className="rounded-r-full px-1 py-1.5 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+                  className="rounded-r px-0.5 py-1 text-[#8A8F98] hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
                 >
                   <ChevronDown className="h-3 w-3" />
                 </button>
                 {profileMenuOpen && (
-                  <div className="lg-glass-3 lg-overlay-enter absolute top-full right-0 z-50 mt-1.5 min-w-[185px] rounded-[16px] p-1.5">
+                  <div className="absolute top-full right-0 z-50 mt-1 min-w-[175px] rounded border border-[#3C3C3C] bg-[#252526] py-1 shadow-xl">
                     {shellProfiles.map((prof) => (
                       <button
                         key={prof.id}
@@ -722,7 +739,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                           setProfileMenuOpen(false);
                           void spawnSession(prof.id);
                         }}
-                        className="block w-full rounded-full px-3 py-1.5 text-left text-[12.5px] font-medium text-[var(--text-1)] hover:bg-[var(--surface-hover)]"
+                        className="block w-full px-3 py-1 text-left text-[11.5px] text-[#CCCCCC] hover:bg-[#04395E] hover:text-white"
                       >
                         {prof.label}
                       </button>
@@ -733,34 +750,31 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
 
               <button
                 type="button"
-                aria-label="Split terminal"
-                title="Split terminal (Ctrl+Shift+5)"
+                title="Split Terminal (Ctrl+Shift+5)"
                 disabled={sessions.length === 0}
                 onClick={() => void spawnSession(defaultShell, { splitFromActive: true })}
-                className="rounded-full p-1.5 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)] disabled:opacity-35"
+                className="rounded p-1 text-[#8A8F98] hover:bg-[#2A2D34] hover:text-[#E4E4E7] disabled:opacity-35"
               >
                 <Columns2 className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
-                aria-label="Kill active terminal"
-                title="Kill active terminal"
+                title="Kill Active Terminal"
                 disabled={!activeSessionId}
                 onClick={() => {
                   if (activeSessionId) void closeSession(activeSessionId);
                 }}
-                className="rounded-full p-1.5 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)] disabled:opacity-35"
+                className="rounded p-1 text-[#8A8F98] hover:bg-[#2A2D34] hover:text-rose-400 disabled:opacity-35"
               >
                 <Trash2 className="h-3.5 w-3.5" />
               </button>
               <button
                 type="button"
-                aria-label="Interrupt terminal command"
                 title="Interrupt (Ctrl+C)"
                 onClick={() => {
                   if (activeSessionId) bridge.terminal.write(activeSessionId, '\x03');
                 }}
-                className="rounded-full p-1.5 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+                className="rounded p-1 text-[#8A8F98] hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
               >
                 <RotateCcw className="h-3 w-3" />
               </button>
@@ -770,10 +784,9 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
           {onClosePanel && !detachedOnly && (
             <button
               type="button"
-              aria-label="Close bottom panel"
               onClick={onClosePanel}
-              title="Close panel"
-              className="rounded-full p-1.5 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+              title="Close Panel"
+              className="rounded p-1 text-[#8A8F98] hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
             >
               <X className="h-3.5 w-3.5" />
             </button>
@@ -782,8 +795,8 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
       </div>
 
       {activeBottomTab === 'terminal' && searchOpen && (
-        <div className="flex shrink-0 items-center gap-2 border-b border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3 py-1.5">
-          <Search className="h-3.5 w-3.5 text-[var(--text-2)]" />
+        <div className="flex shrink-0 items-center gap-1.5 border-b border-[#2B2B2B] bg-[#202124] px-3 py-1">
+          <Search className="h-3 w-3 text-[#8B929E]" />
           <input
             ref={searchInputRef}
             type="text"
@@ -799,31 +812,28 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
               if (e.key === 'Escape') setSearchOpen(false);
             }}
             placeholder="Find in terminal..."
-            className="w-60 rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3 py-1 text-[12px] text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none focus:border-[var(--cobalt-text)]"
+            className="w-56 rounded border border-[#3C3C3C] bg-[#181818] px-2 py-0.5 text-[11.5px] text-white outline-none focus:border-[#0078D4]"
           />
           <button
             type="button"
-            aria-label="Previous terminal search match"
             onClick={() => runSearchNext('prev')}
-            className="rounded-full p-1 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
-            title="Previous match"
+            className="rounded p-0.5 text-[#9CA3AF] hover:bg-[#2D3038] hover:text-white"
+            title="Previous Match"
           >
             <ArrowUp className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
-            aria-label="Next terminal search match"
             onClick={() => runSearchNext('next')}
-            className="rounded-full p-1 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
-            title="Next match"
+            className="rounded p-0.5 text-[#9CA3AF] hover:bg-[#2D3038] hover:text-white"
+            title="Next Match"
           >
             <ArrowDown className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
-            aria-label="Close terminal search"
             onClick={() => setSearchOpen(false)}
-            className="ml-auto rounded-full p-1 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+            className="ml-auto rounded p-0.5 text-[#9CA3AF] hover:bg-[#2D3038] hover:text-white"
           >
             <X className="h-3.5 w-3.5" />
           </button>
@@ -831,7 +841,7 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
       )}
 
       {activeBottomTab === 'terminal' ? (
-        <div className="flex min-h-0 flex-1 divide-x divide-[var(--glass-border-subtle)] overflow-hidden bg-[var(--surface-terminal)]">
+        <div className="flex min-h-0 flex-1 divide-x divide-[#2B2B2B] overflow-hidden bg-[#181818]">
           {activeGroup ? (
             activeGroup.paneIds.map((paneId) => {
               const paneMeta = sessions.find((s) => s.id === paneId);
@@ -841,21 +851,20 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                   key={paneId}
                   onMouseDown={() => setActiveSessionId(paneId)}
                   className={`flex min-w-0 flex-1 flex-col ${
-                    activeGroup.paneIds.length > 1 && isPaneActive ? 'ring-1 ring-inset ring-[var(--cobalt)]' : ''
+                    activeGroup.paneIds.length > 1 && isPaneActive ? 'ring-1 ring-inset ring-[#0078D4]/50' : ''
                   }`}
                 >
                   {activeGroup.paneIds.length > 1 && paneMeta && (
-                    <div className="flex h-6 shrink-0 items-center justify-between border-b border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3 text-[11px] text-[var(--text-2)]">
+                    <div className="flex h-5 shrink-0 items-center justify-between border-b border-[#25262B] bg-[#1C1D20] px-2 text-[10.5px] text-[#9CA3AF]">
                       <span>{paneMeta.label}</span>
                       <button
                         type="button"
-                        aria-label="Close split pane"
                         onClick={(e) => {
                           e.stopPropagation();
                           void closeSession(paneId);
                         }}
-                        className="rounded-full hover:text-[var(--text-1)]"
-                        title="Close split pane"
+                        className="hover:text-white"
+                        title="Close Split Pane"
                       >
                         <X className="h-3 w-3" />
                       </button>
@@ -869,30 +878,30 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
               );
             })
           ) : (
-            <div className="flex flex-1 items-center justify-center text-[12.5px] text-[var(--text-3)]">
+            <div className="flex flex-1 items-center justify-center text-[12px] text-[#6E7681]">
               <span>No active terminal session. Click + to open one.</span>
             </div>
           )}
         </div>
       ) : activeBottomTab === 'problems' ? (
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--surface-terminal)] p-2 text-[12px]">
+        <div className="min-h-0 flex-1 overflow-y-auto py-1 text-[12px]">
           {diagnostics.length === 0 ? (
-            <div className="px-3 py-2 text-[var(--text-3)]">No problems detected in the workspace.</div>
+            <div className="px-3 py-2 text-[#6E7681]">No problems detected in the workspace.</div>
           ) : (
             diagnostics.map((d) => (
               <button
                 key={d.id}
                 type="button"
                 onClick={() => onOpenDiagnostic?.(d)}
-                className="flex w-full items-center gap-2 rounded-full px-3 py-1.5 text-left hover:bg-[var(--surface-subtle)]"
+                className="flex w-full items-center gap-2 px-3 py-1 text-left hover:bg-[#2A2D2E]"
               >
                 {d.severity === 'error' ? (
-                  <XCircle className="h-3.5 w-3.5 shrink-0 text-[var(--lime)]" />
+                  <XCircle className="h-3.5 w-3.5 shrink-0 text-rose-400" />
                 ) : (
-                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-[var(--cobalt-text)]" />
+                  <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-300" />
                 )}
-                <span className="truncate text-[var(--text-1)]">{d.message}</span>
-                <span className="shrink-0 font-mono text-[11px] text-[var(--text-3)]">
+                <span className="truncate text-[#CCCCCC]">{d.message}</span>
+                <span className="shrink-0 font-mono text-[11px] text-[#868686]">
                   {d.relativePath}:{d.line}:{d.column} [{d.code}]
                 </span>
               </button>
@@ -900,11 +909,11 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
           )}
         </div>
       ) : activeBottomTab === 'debug-console' ? (
-        <div className="flex min-h-0 flex-1 flex-col bg-[var(--surface-terminal)]">
-          <div className="min-h-0 flex-1 overflow-y-auto px-3.5 py-2.5 font-mono text-[12px]">
+        <div className="flex min-h-0 flex-1 flex-col bg-[#181818]">
+          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2 font-mono text-[11.5px]">
             {debugConsoleEntries.length === 0 ? (
-              <div className="text-[var(--text-3)]">
-                Debug console — start a debug session (F5) to view output or evaluate expressions.
+              <div className="text-[#6E7681]">
+                Debug Console — start a debug session (F5) to view output or evaluate expressions.
               </div>
             ) : (
               debugConsoleEntries.map((entry) => (
@@ -912,10 +921,10 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
                   key={entry.id}
                   className={`whitespace-pre-wrap py-0.5 ${
                     entry.category === 'stderr' || entry.category === 'error'
-                      ? 'text-[var(--lime)]'
+                      ? 'text-rose-400'
                       : entry.category === 'result'
-                        ? 'text-[var(--cobalt-text)]'
-                        : 'text-[var(--text-1)]'
+                      ? 'text-[#4EC9B0]'
+                      : 'text-[#CCCCCC]'
                   }`}
                 >
                   {entry.text}
@@ -926,23 +935,23 @@ export const TerminalPanel: React.FC<TerminalPanelProps> = ({
           {onEvaluateDebugExpression && (
             <form
               onSubmit={(e) => void handleDebugReplSubmit(e)}
-              className="flex shrink-0 items-center gap-2 border-t border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-1.5"
+              className="flex shrink-0 items-center gap-2 border-t border-[#2B2B2B] bg-[#1C1D20] px-3 py-1"
             >
-              <Play className="h-3 w-3 shrink-0 text-[var(--lime)]" />
+              <Play className="h-3 w-3 shrink-0 text-[#4EC9B0]" />
               <input
                 type="text"
                 value={debugReplInput}
                 onChange={(e) => setDebugReplInput(e.target.value)}
                 placeholder="Evaluate expression in active debug frame..."
-                className="w-full bg-transparent font-mono text-[12px] text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none"
+                className="w-full bg-transparent font-mono text-[11.5px] text-white placeholder-[#6E7681] outline-none"
               />
             </form>
           )}
         </div>
       ) : (
-        <div className="min-h-0 flex-1 overflow-y-auto bg-[var(--surface-terminal)] p-3.5 font-mono text-[12px] text-[var(--text-1)]">
+        <div className="min-h-0 flex-1 overflow-y-auto p-3 font-mono text-[11.5px] text-[#CCCCCC]">
           {outputLogs.length === 0 ? (
-            <div className="text-[var(--text-3)]">No output logged yet.</div>
+            <div className="text-[#6E7681]">No output logged yet.</div>
           ) : (
             outputLogs.map((line, i) => (
               <div key={i} className="whitespace-pre-wrap py-0.5">

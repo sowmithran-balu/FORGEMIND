@@ -31,7 +31,6 @@ import type { DiagnosticItem, EditorTab, ForgeSettings, GitHunkItem } from '../.
 import { FileTypeIcon } from '../common/FileTypeIcon';
 import { ForgeLogoMark, KeyCap } from '../common/StatusBadges';
 import { WelcomeEditorView } from './WelcomeEditorView';
-import { getEditorThemeColors, readCssVar } from '../../styles/themeRuntime';
 
 if (typeof window !== 'undefined' && !(window as unknown as { MonacoEnvironment?: unknown }).MonacoEnvironment) {
   (window as unknown as { MonacoEnvironment: unknown }).MonacoEnvironment = {
@@ -224,12 +223,7 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
               ? 'fm-git-deleted'
               : 'fm-git-modified',
           overviewRuler: {
-            color:
-              h.kind === 'added'
-                ? readCssVar('--lime')
-                : h.kind === 'deleted'
-                ? readCssVar('--text-2')
-                : readCssVar('--cobalt-text'),
+            color: h.kind === 'added' ? '#2ea043' : h.kind === 'deleted' ? '#f14c4c' : '#3794ff',
             position: monaco.editor.OverviewRulerLane.Left,
           },
         },
@@ -348,7 +342,21 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
           { token: 'delimiter', foreground: 'D4D4D4' },
           { token: 'operator', foreground: 'D4D4D4' },
         ],
-        colors: getEditorThemeColors(),
+        colors: {
+          'editor.background': '#1F1F1F',
+          'editor.foreground': '#CCCCCC',
+          'editorLineNumber.foreground': '#6E7681',
+          'editorLineNumber.activeForeground': '#CCCCCC',
+          'editor.selectionBackground': '#264F78',
+          'editor.inactiveSelectionBackground': '#2A2D2E',
+          'editor.lineHighlightBackground': '#252526',
+          'editorCursor.foreground': '#AEAFAD',
+          'editorIndentGuide.background': '#2B2B2B',
+          'editorIndentGuide.activeBackground': '#454545',
+          'editorGutter.background': '#1F1F1F',
+          'editorWidget.background': '#202022',
+          'editorWidget.border': '#2B2B2B',
+        },
       });
       themeDefinedRef.current = true;
     }
@@ -701,28 +709,28 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
     return (
       <div
         data-focus-zone="editor"
-        className="lg-panel-solid flex h-full flex-col items-center justify-center text-[var(--text-2)] select-none"
+        className="flex h-full flex-col items-center justify-center bg-[#1E1F23] text-[#7D838D] select-none"
       >
-        <div className="mb-4 opacity-55">
+        <div className="mb-4 opacity-40">
           <ForgeLogoMark size={52} />
         </div>
-        <div className="space-y-2.5 text-[12.5px]">
+        <div className="space-y-2 text-[12px]">
           <div className="flex items-center justify-between gap-8">
-            <span>Command palette / Quick open</span>
-            <button type="button" onClick={onOpenCommandPalette} className="rounded-full">
+            <span>Command Palette / Quick Open</span>
+            <button type="button" onClick={onOpenCommandPalette}>
               <KeyCap>Ctrl+K</KeyCap>
             </button>
           </div>
           <div className="flex items-center justify-between gap-8">
-            <span>Toggle explorer</span>
+            <span>Toggle Explorer</span>
             <KeyCap>Ctrl+B</KeyCap>
           </div>
           <div className="flex items-center justify-between gap-8">
-            <span>Toggle terminal</span>
+            <span>Toggle Terminal</span>
             <KeyCap>Ctrl+`</KeyCap>
           </div>
           <div className="flex items-center justify-between gap-8">
-            <span>Save file</span>
+            <span>Save File</span>
             <KeyCap>Ctrl+S</KeyCap>
           </div>
         </div>
@@ -736,10 +744,10 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
   }
 
   return (
-    <div data-focus-zone="editor" className="lg-panel-solid flex h-full flex-col overflow-hidden">
+    <div data-focus-zone="editor" className="flex h-full flex-col bg-[#1F1F1F]">
       {/* Tab Bar + Right Editor Action Controls */}
-      <div className="flex h-11 shrink-0 items-center justify-between gap-2 border-b border-[var(--glass-border-subtle)] px-2.5">
-        <div className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1">
+      <div className="flex h-[35px] shrink-0 items-center justify-between border-b border-[#2B2B2B] bg-[#181818]">
+        <div className="flex h-full min-w-0 flex-1 items-center overflow-x-auto">
           {tabs.map((tab) => {
             const isActive = tab.path === activeTab.path;
             const hasDuplicateName =
@@ -755,57 +763,45 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
             return (
               <div
                 key={tab.path}
-                className={`group relative flex h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[12.5px] font-medium transition-colors ${
+                className={`group flex h-full shrink-0 items-center gap-1.5 border-r border-[#2B2B2B] px-3 text-[12px] ${
                   isActive
-                    ? 'bg-[var(--surface-tab-active)] text-[var(--text-1)]'
-                    : 'text-[var(--text-2)] hover:bg-[var(--surface-subtle)] hover:text-[var(--text-1)]'
+                    ? 'border-t-2 border-t-[#0078D4] bg-[#1F1F1F] text-[#FFFFFF]'
+                    : 'bg-[#181818] text-[#868686] hover:bg-[#202022] hover:text-[#CCCCCC]'
                 }`}
               >
                 <button
                   type="button"
                   onClick={() => onSelectTab(tab.path)}
                   title={tab.path}
-                  className="flex items-center gap-1.5 rounded-full"
+                  className="flex items-center gap-1.5"
                 >
                   {tab.isDiff ? (
-                    <FileDiff className="h-3.5 w-3.5 text-[var(--cobalt-text)]" />
+                    <FileDiff className="h-3.5 w-3.5 text-[#3794FF]" />
                   ) : (
                     <FileTypeIcon name={tab.name} />
                   )}
                   <span className="max-w-[180px] truncate">{tab.name}</span>
                   {parentHint && (
-                    <span className="max-w-[90px] truncate text-[11px] text-[var(--text-3)]">
+                    <span className="max-w-[90px] truncate text-[10.5px] opacity-65">
                       {parentHint}
                     </span>
                   )}
-                  {tab.isDirty && (
-                    <span
-                      className="h-1.5 w-1.5 rounded-full bg-[var(--lime)] shadow-[0_0_8px_var(--lime)]"
-                      aria-label="Unsaved changes"
-                    />
-                  )}
+                  {tab.isDirty && <span className="h-1.5 w-1.5 rounded-full bg-[#3794FF]" />}
                 </button>
                 <button
                   type="button"
-                  aria-label={`Close ${tab.name}`}
                   title="Close (Ctrl+W)"
                   onClick={() => onCloseTab(tab.path)}
-                  className="rounded-full p-0.5 text-[var(--text-3)] opacity-75 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)] group-hover:opacity-100"
+                  className="rounded p-0.5 text-[#717784] opacity-70 hover:bg-[#2A2D34] hover:text-[#E4E4E7] group-hover:opacity-100"
                 >
                   <X className="h-3 w-3" />
                 </button>
-                {isActive && (
-                  <span
-                    aria-hidden="true"
-                    className="pointer-events-none absolute right-3 bottom-0 left-3 h-[2px] rounded-full bg-[var(--lime)] shadow-[0_0_10px_var(--lime)]"
-                  />
-                )}
               </div>
             );
           })}
         </div>
 
-        <div className="flex shrink-0 items-center gap-1 text-[var(--text-2)]">
+        <div className="flex shrink-0 items-center gap-0.5 border-l border-[#2B2B2B] px-1.5 text-[#868686]">
           {isRunnableTab && (
             <button
               type="button"
@@ -819,9 +815,9 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
                 }
               }}
               title={isHtmlTab ? 'Run / Preview HTML' : `Run ${activeTab.name}`}
-              className="lg-btn-lime mr-1 inline-flex items-center gap-1.5 px-3 py-1 text-[11.5px] disabled:opacity-45"
+              className="mr-0.5 inline-flex items-center gap-1 rounded px-1.5 py-0.5 text-[11px] font-medium text-[#89D185] hover:bg-[#2A2D2E] disabled:opacity-40"
             >
-              <Play className="h-3 w-3" />
+              <Play className="h-3 w-3 fill-current" />
               <span>{runningFile ? 'Running' : 'Run'}</span>
             </button>
           )}
@@ -829,9 +825,8 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
             type="button"
             disabled={!canGoBack}
             onClick={onGoBack}
-            aria-label="Navigate back"
-            title="Navigate back"
-            className="rounded-full p-1.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)] disabled:opacity-35"
+            title="Navigate Back"
+            className="rounded p-1 hover:bg-[#2A2D34] hover:text-[#E4E4E7] disabled:opacity-35"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
           </button>
@@ -839,27 +834,24 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
             type="button"
             disabled={!canGoForward}
             onClick={onGoForward}
-            aria-label="Navigate forward"
-            title="Navigate forward"
-            className="rounded-full p-1.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)] disabled:opacity-35"
+            title="Navigate Forward"
+            className="rounded p-1 hover:bg-[#2A2D34] hover:text-[#E4E4E7] disabled:opacity-35"
           >
             <ArrowRight className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={onToggleAssistant}
-            aria-label="Toggle side pane"
-            title="Toggle side pane"
-            className="rounded-full p-1.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+            title="Toggle Side Pane"
+            className="rounded p-1 hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
           >
             <Columns2 className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
             onClick={onOpenCommandPalette}
-            aria-label="More editor actions"
-            title="More editor actions (Ctrl+K)"
-            className="rounded-full p-1.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+            title="More Editor Actions (Ctrl+K)"
+            className="rounded p-1 hover:bg-[#2A2D34] hover:text-[#E4E4E7]"
           >
             <MoreHorizontal className="h-3.5 w-3.5" />
           </button>
@@ -867,14 +859,14 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
       </div>
 
       {/* Breadcrumbs Row */}
-      <div className="flex h-7 shrink-0 items-center justify-between border-b border-[var(--glass-border-subtle)] px-4 text-[12px] text-[var(--text-3)]">
-        <div className="flex items-center gap-1.5 truncate">
+      <div className="flex h-[22px] shrink-0 items-center justify-between border-b border-[#242426] bg-[#1F1F1F] px-3 text-[11.5px] text-[#868686]">
+        <div className="flex items-center gap-1 truncate">
           {breadcrumbParts.map((part, idx) => (
             <React.Fragment key={`${part}-${idx}`}>
-              {idx > 0 && <span className="text-[var(--text-3)]">&gt;</span>}
+              {idx > 0 && <span className="text-[#5F6570]">&gt;</span>}
               <span
                 className={
-                  idx === breadcrumbParts.length - 1 ? 'font-medium text-[var(--text-1)]' : 'text-[var(--text-2)]'
+                  idx === breadcrumbParts.length - 1 ? 'text-[#CCCCCC]' : 'text-[#868686]'
                 }
               >
                 {part}
@@ -882,7 +874,7 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
             </React.Fragment>
           ))}
         </div>
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-3">
           {!activeTab.isDiff && (
             <button
               type="button"
@@ -890,10 +882,10 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
                 setInlineError(null);
                 setInlinePromptOpen((v) => !v);
               }}
-              title="Antigravity inline command (Ctrl+I)"
-              className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--cobalt-text)]"
+              title="Antigravity Inline Command (Ctrl+I)"
+              className="flex items-center gap-1 text-[11px] text-[#9CA3AF] hover:text-[#3794FF]"
             >
-              <Sparkles className="h-3 w-3 text-[var(--cobalt-text)]" />
+              <Sparkles className="h-3 w-3 text-[#3794FF]" />
               Inline Ctrl+I
             </button>
           )}
@@ -908,10 +900,10 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
                   .join('; ');
                 onTriggerAssistantAction(`Fix diagnostics in ${activeTab.relativePath}: ${fileDiags}`);
               }}
-              className="flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] text-[var(--cobalt-text)] hover:bg-[var(--cobalt-soft)]"
+              className="flex items-center gap-1 text-[11px] text-amber-300 hover:underline"
             >
               <Wand2 className="h-3 w-3" />
-              Fix problems
+              Fix Problems
             </button>
           )}
           {inlineUndoState && inlineUndoState.path === activeTab.path && (
@@ -921,9 +913,9 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
                 onChangeContent(activeTab.path, inlineUndoState.previous);
                 setInlineUndoState(null);
               }}
-              className="rounded-full px-2 py-0.5 text-[11.5px] text-[var(--text-1)] underline"
+              className="text-[11px] text-rose-300 hover:underline"
             >
-              Revert inline edit
+              Revert Inline Edit
             </button>
           )}
           {isHtmlTab && (
@@ -935,21 +927,19 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
                   [activeTab.path]: !prev[activeTab.path],
                 }))
               }
-              className={`flex items-center gap-1 rounded-full px-2 py-0.5 text-[11.5px] ${
-                showPreview
-                  ? 'bg-[var(--cobalt-soft)] text-[var(--cobalt-text)]'
-                  : 'text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]'
+              className={`flex items-center gap-1 text-[11px] ${
+                showPreview ? 'text-[#3794FF]' : 'text-[#868686] hover:text-[#E5E5E5]'
               }`}
             >
               <Eye className="h-3 w-3" />
-              {showPreview ? 'Close preview' : 'Live preview'}
+              {showPreview ? 'Close Preview' : 'Live Preview'}
             </button>
           )}
           {activeTab.isDirty && !activeTab.isDiff && (
             <button
               type="button"
               onClick={() => onSaveTab(activeTab.path)}
-              className="flex items-center gap-1 rounded-full bg-[var(--cobalt-soft)] px-2.5 py-0.5 text-[11.5px] font-medium text-[var(--cobalt-text)] hover:brightness-110"
+              className="flex items-center gap-1 text-[11px] text-[#3794FF] hover:underline"
             >
               <Save className="h-3 w-3" />
               Save
@@ -962,10 +952,10 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
       {inlinePromptOpen && !activeTab.isDiff && (
         <form
           onSubmit={handleRunInlineCommand}
-          className="flex flex-col gap-1.5 border-b border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-2 text-xs"
+          className="flex flex-col gap-1.5 border-b border-[#2E323B] bg-[#16171C] px-3 py-2 text-xs"
         >
           <div className="flex items-center gap-2">
-            <Sparkles className="h-3.5 w-3.5 text-[var(--cobalt-text)]" />
+            <Sparkles className="h-3.5 w-3.5 text-[#3B82F6]" />
             <input
               autoFocus
               value={inlinePromptText}
@@ -974,24 +964,24 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
                 if (e.key === 'Escape') setInlinePromptOpen(false);
               }}
               placeholder="Inline instruction (refactor selection, add JSDoc/docstring, implement logic)..."
-              className="flex-1 rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3 py-1 text-xs text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none focus:border-[var(--cobalt-text)]"
+              className="flex-1 rounded border border-[#2E323B] bg-[#0F1013] px-2.5 py-1 text-xs text-[#E4E4E7] outline-none focus:border-[#3B82F6]"
             />
             <button
               type="submit"
               disabled={inlineBusy || !inlinePromptText.trim()}
-              className="lg-btn-cobalt px-3 py-1 text-[11.5px] disabled:opacity-50"
+              className="rounded bg-[#2563EB] px-2.5 py-1 text-[11px] font-medium text-white hover:bg-[#1D4ED8] disabled:opacity-50"
             >
               {inlineBusy ? 'Applying...' : 'Apply'}
             </button>
             <button
               type="button"
               onClick={() => setInlinePromptOpen(false)}
-              className="rounded-full px-2 py-1 text-[11px] text-[var(--text-2)] hover:text-[var(--text-1)]"
+              className="text-[11px] text-[#8A8F98] hover:text-white"
             >
               Esc
             </button>
           </div>
-          {inlineError && <div className="text-[11.5px] text-[var(--cobalt-text)]">{inlineError}</div>}
+          {inlineError && <div className="text-[11px] text-rose-300">{inlineError}</div>}
         </form>
       )}
 
@@ -999,41 +989,41 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
       {activeHunkPeek && !activeTab.isDiff && (
         <div
           data-testid="git-hunk-peek"
-          className="border-b border-[var(--cobalt-border)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-[12px]"
+          className="border-b border-[#3794FF]/40 bg-[#181A20] px-3 py-2 text-[11.5px]"
         >
-          <div className="flex items-center justify-between text-[var(--text-1)]">
-            <span className="font-mono text-[var(--cobalt-text)]">
-              Git {activeHunkPeek.kind} · L{activeHunkPeek.startLine}-L{activeHunkPeek.endLine}
+          <div className="flex items-center justify-between text-[#CCCCCC]">
+            <span className="font-mono">
+              Git {activeHunkPeek.kind.toUpperCase()} · L{activeHunkPeek.startLine}-L{activeHunkPeek.endLine}
             </span>
-            <div className="flex items-center gap-1.5">
+            <div className="flex items-center gap-2">
               <button
                 type="button"
                 onClick={() => onJumpToHunk?.(-1)}
-                className="rounded-full px-2.5 py-0.5 text-[11px] text-[var(--cobalt-text)] hover:bg-[var(--surface-hover)]"
+                className="rounded px-1.5 py-0.5 text-[11px] text-[#9CDCFE] hover:bg-[#2A2D34]"
               >
                 Prev (Shift+Alt+F3)
               </button>
               <button
                 type="button"
                 onClick={() => onJumpToHunk?.(1)}
-                className="rounded-full px-2.5 py-0.5 text-[11px] text-[var(--cobalt-text)] hover:bg-[var(--surface-hover)]"
+                className="rounded px-1.5 py-0.5 text-[11px] text-[#9CDCFE] hover:bg-[#2A2D34]"
               >
                 Next (Alt+F3)
               </button>
               <button
                 type="button"
                 onClick={() => onCloseHunkPeek?.()}
-                className="rounded-full px-2.5 py-0.5 text-[11px] text-[var(--text-2)] hover:text-[var(--text-1)]"
+                className="rounded px-1.5 py-0.5 text-[11px] text-[#8A8F98] hover:text-white"
               >
                 Close
               </button>
             </div>
           </div>
-          <div className="mt-2 grid grid-cols-2 gap-2.5 font-mono text-[11px]">
-            <pre className="max-h-24 overflow-auto rounded-[14px] border border-[var(--glass-border)] bg-[var(--bg-deep)] p-2 text-[var(--text-2)]">
+          <div className="mt-1.5 grid grid-cols-2 gap-2 font-mono text-[11px]">
+            <pre className="max-h-24 overflow-auto rounded border border-rose-500/30 bg-[#1B1214] p-1.5 text-rose-300">
               {activeHunkPeek.originalText || '(none)'}
             </pre>
-            <pre className="max-h-24 overflow-auto rounded-[14px] border border-[var(--lime-border)] bg-[var(--bg-deep)] p-2 text-[var(--text-1)]">
+            <pre className="max-h-24 overflow-auto rounded border border-emerald-500/30 bg-[#111A14] p-1.5 text-emerald-300">
               {activeHunkPeek.modifiedText || '(deleted)'}
             </pre>
           </div>
@@ -1042,7 +1032,7 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
 
       {/* Monaco Editor / Git Diff Editor / Optional Side-by-Side Live HTML Preview */}
       <div className="flex min-h-0 flex-1 overflow-hidden">
-        <div className={showPreview ? 'min-w-0 flex-1 border-r border-[var(--glass-border-subtle)]' : 'min-w-0 flex-1'}>
+        <div className={showPreview ? 'min-w-0 flex-1 border-r border-[#2B2B2B]' : 'min-w-0 flex-1'}>
           {activeTab.isDiff ? (
             <DiffEditor
               original={activeTab.diffOriginal ?? ''}
@@ -1055,41 +1045,41 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
                 lineHeight: 20,
                 renderSideBySide: true,
                 minimap: { enabled: false },
-                fontFamily: '"SF Mono", ui-monospace, Menlo, "JetBrains Mono", monospace',
+                fontFamily: "'JetBrains Mono', 'Cascadia Code', Consolas, monospace",
                 fontLigatures: true,
                 automaticLayout: true,
               }}
             />
           ) : activeTab.isImage && activeTab.dataUrl ? (
-            <div className="flex h-full flex-col items-center justify-center overflow-auto bg-[var(--bg-deep)] p-6">
+            <div className="flex h-full flex-col items-center justify-center overflow-auto bg-[#141518] p-6">
               <img
                 src={activeTab.dataUrl}
                 alt={activeTab.name}
-                className="max-h-[75vh] max-w-full rounded-[16px] border border-[var(--glass-border)] object-contain shadow-[var(--glass-shadow)]"
+                className="max-h-[75vh] max-w-full rounded border border-[#2B2B2B] object-contain shadow-lg"
               />
-              <div className="mt-3 text-[11.5px] text-[var(--text-2)]">
+              <div className="mt-3 text-[11px] text-[#9CA3AF]">
                 {activeTab.relativePath}
                 {activeTab.size ? ` · ${(activeTab.size / 1024).toFixed(1)} KB` : ''}
               </div>
             </div>
           ) : activeTab.binary || activeTab.tooLarge ? (
-            <div className="flex h-full flex-col items-center justify-center p-6 text-center text-[var(--text-2)]">
-              <FileWarning className="mb-2 h-7 w-7 text-[var(--cobalt-text)]" />
-              <div className="text-xs font-medium text-[var(--text-1)]">
+            <div className="flex h-full flex-col items-center justify-center p-6 text-center text-[#868686]">
+              <FileWarning className="mb-2 h-7 w-7 text-amber-400" />
+              <div className="text-xs font-medium text-[#CCCCCC]">
                 {activeTab.binary
                   ? 'This file appears to be binary or uses an unsupported text encoding.'
                   : `File exceeds the 50 MB editor threshold (${((activeTab.size || 0) / (1024 * 1024)).toFixed(1)} MB).`}
               </div>
-              <div className="mt-1 text-[11.5px] text-[var(--text-3)]">{activeTab.relativePath}</div>
+              <div className="mt-1 text-[11px]">{activeTab.relativePath}</div>
               {onForceOpenTab && (
                 <button
                   type="button"
                   onClick={() =>
                     onForceOpenTab(activeTab.path, activeTab.tooLarge ? 'large' : 'binary')
                   }
-                  className="lg-btn-secondary mt-3 px-3.5 py-1.5 text-xs"
+                  className="mt-3 rounded border border-[#3C3C3C] bg-[#252526] px-3 py-1 text-xs text-[#E4E4E7] hover:bg-[#04395E]"
                 >
-                  Open anyway
+                  Open Anyway
                 </button>
               )}
             </div>
@@ -1131,7 +1121,7 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
                 emptySelectionClipboard: true,
                 multiCursorModifier: settings.multiCursorModifier ?? 'alt',
                 columnSelection: Boolean(columnSelectionMode),
-                fontFamily: '"SF Mono", ui-monospace, Menlo, "JetBrains Mono", monospace',
+                fontFamily: "'JetBrains Mono', 'Cascadia Code', Consolas, monospace",
                 fontLigatures: true,
                 smoothScrolling: true,
                 renderWhitespace: 'selection',
@@ -1147,16 +1137,15 @@ export const MonacoEditorPanel: React.FC<MonacoEditorPanelProps> = ({
           )}
         </div>
         {showPreview && (
-          <div className="flex min-w-0 flex-1 flex-col bg-[var(--bg-deep)]">
-            <div className="flex h-7 items-center justify-between border-b border-[var(--glass-border-subtle)] px-3 text-[11px] text-[var(--text-2)]">
-              <span>Sandboxed live preview · {activeTab.name}</span>
+          <div className="flex min-w-0 flex-1 flex-col bg-[#141518]">
+            <div className="flex h-[24px] items-center justify-between border-b border-[#25272D] px-2.5 text-[10.5px] text-[#8A8F98]">
+              <span>Sandboxed Live Preview · {activeTab.name}</span>
               <button
                 type="button"
-                aria-label="Close live preview"
                 onClick={() =>
                   setPreviewTabs((prev) => ({ ...prev, [activeTab.path]: false }))
                 }
-                className="rounded-full px-1.5 text-[var(--text-2)] hover:text-[var(--text-1)]"
+                className="text-[#8A8F98] hover:text-white"
               >
                 ×
               </button>

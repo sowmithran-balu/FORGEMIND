@@ -128,7 +128,7 @@ function collectSystemDiagnostics({
   const raw = {
     collectedAt: new Date().toISOString(),
     app: {
-      name: 'FORGEMIND IDE',
+      name: 'ForgeX IDE',
       version: appVersion,
       packaged: Boolean(isPackaged),
     },
@@ -160,7 +160,7 @@ async function saveDiagnosticsBundle({ dialog, shell, win, repoRoot, diagnostics
   const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
   const defaultPath = path.join(repoRoot || process.cwd(), `forgemind-diagnostics-${stamp}.zip`);
   const res = await dialog.showSaveDialog(win || undefined, {
-    title: 'Download FORGEMIND Diagnostics',
+    title: 'Download ForgeX Diagnostics',
     defaultPath,
     filters: [
       { name: 'Diagnostics ZIP Archive', extensions: ['zip'] },

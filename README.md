@@ -1,4 +1,4 @@
-# FORGEMIND — Agentic Engineering Workspace & Hybrid Intelligence Stack
+# ForgeX — Agentic Engineering Workspace & Hybrid Intelligence Stack
 
 ## Project Structure
 

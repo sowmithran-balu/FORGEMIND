@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import json
 import time
-from typing import Any, Callable
+from collections.abc import Callable
+from typing import Any
 
 from .base import LLMProvider, ProviderResponse
 
@@ -42,10 +43,12 @@ class MockProvider(LLMProvider):
         elif self._responder is not None:
             text = self._responder(messages, opts)
         else:
-            last = messages[-1]["content"] if messages else ""
-            if "Critic" in str(opts.get("role", "")) or "independent critic" in str(messages[0].get("content", "")).lower():
+            last = messages[-1].get("content", "") if messages else ""
+            first_content = str(messages[0].get("content", "")).lower() if messages else ""
+            role = str(opts.get("role", ""))
+            if "Critic" in role or "independent critic" in first_content:
                 text = json.dumps({"approved": True, "issues": [], "counterexamples": [], "reason": "Looks solid."})
-            elif "Planner" in str(opts.get("role", "")) or "execution plan" in str(messages[0].get("content", "")).lower():
+            elif "Planner" in role or "execution plan" in first_content:
                 text = json.dumps({"steps": [{"step_id": "s1", "description": last[:80], "acceptance_criteria": ["pytest passes"]}]})
             else:
                 text = json.dumps({"summary": "No-op proposal", "files": {}, "diff": ""})

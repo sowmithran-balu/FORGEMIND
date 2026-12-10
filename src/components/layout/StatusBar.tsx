@@ -59,43 +59,37 @@ export const StatusBar: React.FC<StatusBarProps> = ({
   onOpenSettings,
 }) => {
   return (
-    <footer className="lg-glass-1 flex h-7 shrink-0 items-center justify-between rounded-[999px] px-2 text-[11.5px] text-[var(--text-2)] select-none">
-      {/* Left: Live indicator dot + Workspace button + Git + Errors/Warnings */}
+    <footer className="flex h-[22px] shrink-0 items-center justify-between border-t border-[#2B2B2B] bg-[#181818] pr-2.5 text-[11px] text-[#868686] select-none">
+      {/* Left: Remote corner badge + Git + Errors/Warnings + Chord Indicator */}
       <div className="flex h-full items-center gap-2.5 overflow-hidden">
         <button
           type="button"
           onClick={onOpenSettings}
-          aria-label="Workspace connection and appearance settings"
-          title="FORGEMIND workspace settings"
-          className="flex h-5 items-center gap-1.5 rounded-full bg-[var(--cobalt)] px-2.5 text-[11px] font-medium text-[var(--on-cobalt)] shadow-[var(--cobalt-glow)] transition-opacity hover:opacity-90"
+          title="ForgeX Local Workspace Connection"
+          className="flex h-full items-center justify-center bg-[#0078D4] px-2 text-white hover:bg-[#1084DD]"
         >
-          <ChevronsLeftRight className="h-3 w-3" />
-          <span
-            className="h-1.5 w-1.5 rounded-full bg-[var(--lime)] shadow-[0_0_8px_var(--lime)]"
-            aria-hidden="true"
-          />
+          <ChevronsLeftRight className="h-3.5 w-3.5" />
         </button>
 
-        <span className="flex items-center gap-1 text-[var(--text-1)]">
-          <GitBranch className="h-3 w-3 text-[var(--cobalt-text)]" />
+        <span className="flex items-center gap-1 text-[#B4B8C0]">
+          <GitBranch className="h-3 w-3 text-[#8A8F98]" />
           <span>{gitStatus.branch}</span>
           {gitStatus.files.length > 0 && (
-            <span className="text-[var(--cobalt-text)]">*{gitStatus.files.length}</span>
+            <span className="text-[#8A8F98]">*{gitStatus.files.length}</span>
           )}
         </span>
 
         <button
           type="button"
           onClick={onOpenTruthEngine}
-          aria-label="Errors and warnings"
-          title="Errors and warnings (Open Truth engine)"
-          className="flex items-center gap-2 rounded-full px-1.5 py-0.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+          title="Errors & Warnings (Open Truth Engine)"
+          className="flex items-center gap-2 hover:text-[#D4D4D8]"
         >
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-0.5">
             <XCircle className="h-3 w-3" />
             <span>{errorCount}</span>
           </span>
-          <span className="flex items-center gap-1">
+          <span className="flex items-center gap-0.5">
             <AlertTriangle className="h-3 w-3" />
             <span>{warningCount}</span>
           </span>
@@ -104,36 +98,30 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         {pendingChord ? (
           <span
             data-testid="chord-indicator"
-            className="truncate rounded-full border border-[var(--cobalt-border)] bg-[var(--cobalt-soft)] px-2 py-0.5 font-mono text-[11px] text-[var(--cobalt-text)]"
+            className="truncate rounded bg-[#0078D4]/25 px-1.5 py-0.5 font-mono text-[10.5px] text-[#93C5FD]"
           >
             {pendingChord}
           </span>
         ) : (
-          <span className="hidden items-center gap-1.5 truncate text-[var(--text-2)] md:inline-flex">
-            <span
-              className="h-1.5 w-1.5 shrink-0 rounded-full bg-[var(--lime)] shadow-[0_0_8px_var(--lime)]"
-              aria-hidden="true"
-            />
-            <span className="truncate">{lastTruthSummary || 'Ready'}</span>
-          </span>
+          <span className="hidden truncate text-[#7A808B] md:inline">{lastTruthSummary}</span>
         )}
       </div>
 
       {/* Right: Editor Metrics + Tab Settings + Panel Toggles + Bell */}
-      <div className="flex items-center gap-2.5 pr-1">
+      <div className="flex items-center gap-3">
         {!workspaceTrusted && (
           <button
             type="button"
             onClick={onTrustWorkspace}
-            title="Restricted mode: click to trust workspace folder"
-            className="hidden rounded-full border border-[var(--glass-border)] bg-[var(--surface-secondary)] px-2 py-0.5 text-[11px] text-[var(--text-1)] hover:bg-[var(--surface-hover)] sm:inline"
+            title="Restricted Mode: click to trust workspace folder and enable tasks & debugging"
+            className="hidden rounded bg-amber-900/50 px-1.5 text-[10px] text-amber-200 hover:bg-amber-800/60 sm:inline"
           >
-            Restricted mode
+            Restricted Mode
           </button>
         )}
         {settings.autoSave && (
-          <span className="hidden rounded-full border border-[var(--lime-border)] bg-[var(--lime-soft)] px-2 py-0.5 text-[11px] font-medium text-[var(--lime)] sm:inline">
-            Auto save
+          <span className="hidden rounded bg-[#14532D]/40 px-1.5 text-[10px] text-[#86EFAC] sm:inline">
+            Auto Save
           </span>
         )}
         {columnSelection && (
@@ -141,50 +129,48 @@ export const StatusBar: React.FC<StatusBarProps> = ({
             type="button"
             data-testid="column-selection-indicator"
             onClick={onToggleColumnSelection}
-            title="Column selection mode active (click to toggle)"
-            className="rounded-full border border-[var(--cobalt-border)] bg-[var(--cobalt-soft)] px-2 py-0.5 text-[11px] text-[var(--cobalt-text)]"
+            title="Column Selection Mode is active (click to toggle)"
+            className="rounded bg-[#0078D4]/30 px-1.5 text-[10px] text-[#93C5FD] hover:bg-[#0078D4]/45"
           >
-            Column selection
+            Column Selection
           </button>
         )}
         {zoomLevel !== 0 && (
-          <span className="hidden font-mono text-[11px] text-[var(--text-2)] sm:inline">
+          <span className="hidden font-mono text-[10px] text-[#9CA3AF] sm:inline">
             Zoom {Math.round(100 + zoomLevel * 10)}%
           </span>
         )}
         {activeTab && (
           <>
-            <span className="font-mono text-[11px] text-[var(--text-2)]">
+            <span>
               Ln {activeTab.cursorLine}, Col {activeTab.cursorColumn}
             </span>
-            <span className="hidden text-[var(--text-3)] sm:inline">
-              Spaces: {settings.tabSize}
-            </span>
+            <span className="hidden sm:inline">Spaces: {settings.tabSize}</span>
             <button
               type="button"
               onClick={onChangeEncoding}
-              title="Select encoding"
-              className="hidden rounded-full px-1.5 py-0.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)] sm:inline"
+              title="Select Encoding"
+              className="hidden hover:text-[#D4D4D8] sm:inline"
             >
               {activeTab.encoding === 'utf8bom'
                 ? 'UTF-8 with BOM'
                 : activeTab.encoding === 'utf16le'
-                  ? 'UTF-16 LE'
-                  : 'UTF-8'}
+                ? 'UTF-16 LE'
+                : 'UTF-8'}
             </button>
             <button
               type="button"
               onClick={onChangeEol}
-              title="Select end of line sequence"
-              className="hidden rounded-full px-1.5 py-0.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)] sm:inline"
+              title="Select End of Line Sequence"
+              className="hidden hover:text-[#D4D4D8] sm:inline"
             >
               {activeTab.eol || 'LF'}
             </button>
             <button
               type="button"
               onClick={onChangeLanguage}
-              title="Select language mode"
-              className="rounded-full px-1.5 py-0.5 capitalize text-[var(--text-1)] hover:bg-[var(--surface-hover)]"
+              title="Select Language Mode"
+              className="capitalize text-[#B4B8C0] hover:text-white"
             >
               {activeTab.language}
             </button>
@@ -194,19 +180,17 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         <button
           type="button"
           onClick={onOpenSettings}
-          title="Tab & editor settings"
-          className="hidden items-center gap-1 rounded-full px-2 py-0.5 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)] md:flex"
+          title="Tab & Editor Settings"
+          className="hidden items-center gap-1 hover:text-[#D4D4D8] md:flex"
         >
           <SlidersHorizontal className="h-3 w-3" />
-          <span>Settings</span>
+          <span>Tab Settings</span>
         </button>
 
         <button
           type="button"
           onClick={onToggleTerminal}
-          className={`rounded-full px-2 py-0.5 transition-colors hover:bg-[var(--surface-hover)] ${
-            showTerminal ? 'text-[var(--text-1)]' : 'text-[var(--text-3)]'
-          }`}
+          className={`hover:text-[#D4D4D8] ${showTerminal ? 'text-[#B4B8C0]' : 'text-[#6B7280]'}`}
         >
           Terminal
         </button>
@@ -214,19 +198,16 @@ export const StatusBar: React.FC<StatusBarProps> = ({
         <button
           type="button"
           onClick={onToggleAssistant}
-          className={`rounded-full px-2 py-0.5 transition-colors hover:bg-[var(--surface-hover)] ${
-            showAssistant ? 'text-[var(--text-1)]' : 'text-[var(--text-3)]'
-          }`}
+          className={`hover:text-[#D4D4D8] ${showAssistant ? 'text-[#B4B8C0]' : 'text-[#6B7280]'}`}
         >
-          Forgemind
+          ForgeX
         </button>
 
         <button
           type="button"
           onClick={onOpenTruthEngine}
-          aria-label="Workspace notifications"
-          title="Workspace notifications"
-          className="rounded-full p-1 hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+          title="Workspace Notifications"
+          className="hover:text-[#D4D4D8]"
         >
           <Bell className="h-3 w-3" />
         </button>

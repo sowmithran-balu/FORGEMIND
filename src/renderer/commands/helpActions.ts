@@ -42,7 +42,7 @@ export const ORDERED_HELP_ACTION_SPECS: HelpActionSpec[] = Object.values(HELP_AC
 export const WALKTHROUGH_CATALOG = [
   {
     id: 'get-started',
-    title: 'Get Started with FORGEMIND',
+    title: 'Get Started with ForgeX',
     description: 'Set up your workspace, open files, and customize your IDE layout.',
     steps: [
       { id: 'gs-open-folder', title: 'Open a project folder', detail: 'Use File > Open Folder (Ctrl+K Ctrl+O) to browse code on disk.', actionId: 'file.openFolder' },
@@ -65,7 +65,7 @@ export const WALKTHROUGH_CATALOG = [
     title: 'Use the Gemini Assistant',
     description: 'Connect your provider and run multi-step agent edits safely in the IDE.',
     steps: [
-      { id: 'ai-open-panel', title: 'Open the AI Assistant Sidebar', detail: 'Press Ctrl+Shift+A to reveal the FORGEMIND Agent Panel.', actionId: 'view.toggleAssistant' },
+      { id: 'ai-open-panel', title: 'Open the AI Assistant Sidebar', detail: 'Press Ctrl+Shift+A to reveal the ForgeX Agent Panel.', actionId: 'view.toggleAssistant' },
       { id: 'ai-settings', title: 'Configure RAM-only provider credentials', detail: 'Open Settings to connect OpenAI / Gemini safely in memory.', actionId: 'view.settings' },
     ],
   },

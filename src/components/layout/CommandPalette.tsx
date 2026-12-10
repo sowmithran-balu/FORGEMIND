@@ -83,11 +83,11 @@ function fuzzyScore(haystack: string, needle: string): number {
 }
 
 function SymbolKindIcon({ kind }: { kind?: string }) {
-  if (kind === 'class') return <Box className="h-3.5 w-3.5 shrink-0 text-[var(--lime)]" />;
+  if (kind === 'class') return <Box className="h-3.5 w-3.5 shrink-0 text-amber-300" />;
   if (kind === 'interface' || kind === 'type')
-    return <Braces className="h-3.5 w-3.5 shrink-0 text-[var(--cobalt-text)]" />;
-  if (kind === 'function') return <Code2 className="h-3.5 w-3.5 shrink-0 text-[var(--cobalt-text)]" />;
-  return <Hash className="h-3.5 w-3.5 shrink-0 text-[var(--text-2)]" />;
+    return <Braces className="h-3.5 w-3.5 shrink-0 text-[#4EC9B0]" />;
+  if (kind === 'function') return <Code2 className="h-3.5 w-3.5 shrink-0 text-[#DCDCAA]" />;
+  return <Hash className="h-3.5 w-3.5 shrink-0 text-[#9CDCFE]" />;
 }
 
 export const CommandPalette: React.FC<CommandPaletteProps> = ({
@@ -391,18 +391,18 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
   return (
     <div
       data-focus-zone="palette"
-      className="fixed inset-0 z-50 flex items-start justify-center bg-black/45 pt-14"
+      className="fixed inset-0 z-50 flex items-start justify-center bg-black/50 pt-10"
       onMouseDown={onClose}
     >
       <div
         role="dialog"
         aria-label="Command Palette"
-        className="lg-glass-3 lg-overlay-enter w-full max-w-2xl overflow-hidden rounded-[20px]"
+        className="w-full max-w-2xl overflow-hidden rounded-md border border-[#3C3C3C] bg-[#202022] shadow-2xl"
         onMouseDown={(e) => e.stopPropagation()}
         onKeyDown={handleKeyDown}
       >
-        <div className="flex items-center gap-2.5 border-b border-[var(--glass-border-subtle)] px-4 py-3">
-          <Search className="h-4 w-4 text-[var(--cobalt-text)]" />
+        <div className="flex items-center gap-2 border-b border-[#2B2B2B] px-3 py-2">
+          <Search className="h-3.5 w-3.5 text-[#868686]" />
           <input
             ref={inputRef}
             value={query}
@@ -415,14 +415,14 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                 ? 'Type to search symbols across workspace...'
                 : 'Search files by name (append :line, or type > commands, @ symbol, # workspace symbol)...'
             }
-            className="flex-1 bg-transparent text-[13px] text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none"
+            className="flex-1 bg-transparent text-[12.5px] text-[#E5E5E5] placeholder-[#6E7681] outline-none"
           />
           <KeyCap>ESC</KeyCap>
         </div>
 
-        <div className="max-h-96 overflow-y-auto p-1.5">
+        <div className="max-h-96 overflow-y-auto py-1">
           {items.length === 0 ? (
-            <div className="px-4 py-6 text-center text-xs text-[var(--text-3)]">No matches found.</div>
+            <div className="px-4 py-6 text-center text-xs text-[#6E7681]">No matches found.</div>
           ) : (
             items.map((item, idx) => {
               const active = idx === selectedIndex;
@@ -433,12 +433,12 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                   disabled={item.disabled}
                   onMouseEnter={() => setSelectedIndex(idx)}
                   onClick={item.run}
-                  className={`flex w-full items-center justify-between gap-3 rounded-full px-3.5 py-2 text-left transition-colors ${
+                  className={`flex w-full items-center justify-between gap-3 px-3 py-1.5 text-left ${
                     item.disabled
-                      ? 'cursor-default text-[var(--text-3)] opacity-60'
+                      ? 'cursor-default text-[#6B7280]'
                       : active
-                        ? 'bg-[var(--cobalt-soft)] text-[var(--text-1)]'
-                        : 'text-[var(--text-1)] hover:bg-[var(--surface-hover)]'
+                      ? 'bg-[#04395E] text-white'
+                      : 'text-[#CCCCCC]'
                   }`}
                 >
                   <div className="flex min-w-0 items-center gap-2">
@@ -448,19 +448,19 @@ export const CommandPalette: React.FC<CommandPaletteProps> = ({
                       <SymbolKindIcon kind={item.symbolKind} />
                     ) : item.kind === 'command' ? (
                       item.id.includes('folder') ? (
-                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[var(--cobalt-text)]" />
+                        <FolderOpen className="h-3.5 w-3.5 shrink-0 text-[#C09553]" />
                       ) : (
-                        <TerminalSquare className="h-3.5 w-3.5 shrink-0 text-[var(--cobalt-text)]" />
+                        <TerminalSquare className="h-3.5 w-3.5 shrink-0 text-[#89D185]" />
                       )
                     ) : (
-                      <Play className="h-3 w-3 shrink-0 text-[var(--cobalt-text)]" />
+                      <Play className="h-3 w-3 shrink-0 text-[#3794FF]" />
                     )}
-                    <span className="truncate text-[13px] font-medium">{item.label}</span>
-                    <span className="truncate text-[11.5px] text-[var(--text-2)]">{item.detail}</span>
+                    <span className="truncate text-[12px]">{item.label}</span>
+                    <span className="truncate text-[11px] text-[#868686]">{item.detail}</span>
                   </div>
                   <div className="flex shrink-0 items-center gap-2">
                     {item.recentRank !== undefined && item.recentRank < 999 && (
-                      <span className="rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 text-[10px] text-[var(--cobalt-text)]">
+                      <span className="rounded bg-[#2A2D34] px-1.5 py-0.5 text-[9.5px] text-[#93C5FD]">
                         recent
                       </span>
                     )}

@@ -31,21 +31,34 @@ class ModelRouter:
     @classmethod
     def from_yaml(cls, config_path: str | Path | None = None) -> "ModelRouter":
         path = Path(config_path) if config_path else Path(__file__).with_name("config.yaml")
-        raw = yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else {}
-        providers_cfg: dict[str, dict[str, Any]] = raw.get("providers", {})
-        routing_cfg: dict[str, dict[str, Any]] = raw.get("routing", {})
+        raw = (yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None) or {}
+        if not isinstance(raw, dict):
+            raw = {}
+        raw_providers = raw.get("providers") or {}
+        raw_routing = raw.get("routing") or {}
+        providers_cfg: dict[str, dict[str, Any]] = raw_providers if isinstance(raw_providers, dict) else {}
+        routing_cfg: dict[str, dict[str, Any]] = {
+            str(k): dict(v) for k, v in raw_routing.items() if isinstance(v, dict)
+        } if isinstance(raw_routing, dict) else {}
 
         instances: dict[str, LLMProvider] = {}
         for name, cfg in providers_cfg.items():
+            if not isinstance(cfg, dict):
+                cfg = {}
             ptype = cfg.get("type", name)
             if ptype == "gemini":
                 instances[name] = GeminiProvider(
                     model=str(cfg.get("model", "gemini-3-flash-preview")),
                     api_key_env=str(cfg.get("api_key_env", "GEMINI_API_KEY")),
                 )
+                planner_model = cfg.get("planner_model")
+                if planner_model and isinstance(routing_cfg.get("planning"), dict):
+                    planning_rule = routing_cfg["planning"]
+                    if planning_rule.get("primary") == name and "model_override" not in planning_rule:
+                        planning_rule["model_override"] = str(planner_model)
             elif ptype == "local_gpt":
                 instances[name] = LocalGPTProvider(
-                    checkpoint_path=str(cfg.get("checkpoint_path", "models/checkpoints/latest.pt"))
+                    checkpoint_path=str(cfg.get("checkpoint_path", "lm-from-scratch/models/checkpoints/latest.pt"))
                 )
             elif ptype == "local_instruct":
                 instances[name] = LocalInstructProvider(
@@ -59,7 +72,7 @@ class ModelRouter:
         return cls(instances, routing_cfg)
 
     def candidate_chain(self, task_type: str) -> list[tuple[str, dict[str, Any]]]:
-        rule = self.routing.get(task_type, {})
+        rule = self.routing.get(task_type) or {}
         order: list[str] = []
         primary = rule.get("primary")
         if primary:

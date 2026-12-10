@@ -19,7 +19,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   }
 
   componentDidCatch(error: Error, info: React.ErrorInfo): void {
-    console.error(`[FORGEMIND ErrorBoundary${this.props.scope ? `:${this.props.scope}` : ''}]`, error, info);
+    console.error(`[ForgeX ErrorBoundary${this.props.scope ? `:${this.props.scope}` : ''}]`, error, info);
     this.setState({ componentStack: info.componentStack ?? null });
   }
 
@@ -33,19 +33,19 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     }
 
     return (
-      <div className="flex h-full min-h-[240px] w-full flex-col items-center justify-center bg-[var(--bg-deep)] p-6 text-[var(--text-1)]">
-        <div className="lg-glass-3 w-full max-w-2xl rounded-[20px] p-5">
-          <div className="flex items-center gap-2 text-[var(--cobalt-text)]">
+      <div className="flex h-full min-h-[240px] w-full flex-col items-center justify-center bg-[#181818] p-6 text-[#CCCCCC]">
+        <div className="w-full max-w-2xl rounded-md border border-rose-500/40 bg-[#202022] p-5 shadow-lg">
+          <div className="flex items-center gap-2 text-rose-400">
             <AlertTriangle className="h-5 w-5 shrink-0" />
-            <h2 className="lg-panel-title">
-              FORGEMIND UI recovery{this.props.scope ? ` — ${this.props.scope}` : ''}
+            <h2 className="text-sm font-semibold">
+              ForgeX UI Recovery{this.props.scope ? ` — ${this.props.scope}` : ''}
             </h2>
           </div>
-          <p className="mt-2 font-mono text-xs text-[var(--text-1)]">
+          <p className="mt-2 font-mono text-xs text-rose-200">
             {this.state.error.message || 'Unexpected rendering error'}
           </p>
           {this.state.componentStack && (
-            <pre className="mt-3 max-h-48 overflow-auto rounded-[14px] border border-[var(--glass-border-subtle)] bg-[var(--bg-deep)] p-3 font-mono text-[11px] text-[var(--text-2)]">
+            <pre className="mt-3 max-h-48 overflow-auto rounded border border-[#2B2B2B] bg-[#141416] p-2.5 font-mono text-[11px] text-[#9BA1A6]">
               {this.state.componentStack.trim()}
             </pre>
           )}
@@ -53,17 +53,17 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
             <button
               type="button"
               onClick={this.handleReset}
-              className="lg-btn-cobalt inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs"
+              className="inline-flex items-center gap-1.5 rounded bg-[#0078D4] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1084DD]"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Recover view
+              Recover View
             </button>
             <button
               type="button"
               onClick={() => window.location.reload()}
-              className="lg-btn-secondary px-3.5 py-1.5 text-xs"
+              className="rounded border border-[#2B2B2B] px-3 py-1.5 text-xs text-[#CCCCCC] hover:bg-[#2A2D2E]"
             >
-              Reload window
+              Reload Window
             </button>
           </div>
         </div>

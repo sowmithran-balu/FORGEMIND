@@ -189,27 +189,27 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
   );
 
   return (
-    <div className="flex h-full flex-col overflow-hidden rounded-[20px]">
+    <div className="flex h-full flex-col bg-[#1E1F23]">
       <SectionHeader
-        title="Memory & adaptive learning center"
-        subtitle="Verified experience memory, safety-isolated user preferences & slow-loop prompt/policy versioning."
+        title="Memory & Adaptive Learning Center"
+        subtitle="Verified Experience Memory, Safety-Isolated User Preferences & Slow-Loop Prompt/Policy Versioning."
         maturity={backendOnline ? 'live' : 'hybrid'}
         actions={
           <div className="flex items-center gap-2">
             <span
-              className={`rounded-full border px-2.5 py-1 text-[11px] font-medium ${
+              className={`rounded border px-2 py-1 text-[11px] ${
                 backendOnline
-                  ? 'border-[var(--lime-border)] bg-[var(--lime-soft)] text-[var(--lime)]'
-                  : 'border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] text-[var(--text-2)]'
+                  ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
+                  : 'border-[#2E323B] bg-[#212328] text-[#8A8F98]'
               }`}
             >
-              {backendOnline ? 'Python engine connected' : 'Local fallback only'}
+              {backendOnline ? 'Python Engine Connected' : 'Local Fallback Only'}
             </span>
             <button
               type="button"
               onClick={loadBackendData}
               disabled={loading}
-              className="lg-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+              className="inline-flex items-center gap-1.5 rounded border border-[#2E323B] bg-[#212328] px-2.5 py-1 text-xs text-[#D4D4D8] hover:bg-[#2A2D34]"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loading ? 'animate-spin' : ''}`} />
               Sync
@@ -218,98 +218,95 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
         }
       />
 
-      {/* Sub-navigation pill tabs */}
-      <div className="border-b border-[var(--glass-border-subtle)] px-5 py-2.5">
-        <div className="inline-flex items-center gap-1 rounded-full bg-[var(--surface-segment)] p-[3px]">
-          {(
-            [
-              { id: 'lessons', label: `Verified lessons & ADRs (${lessons.length + entries.length})` },
-              { id: 'preferences', label: `User preferences (${preferences.length})` },
-              { id: 'learning', label: `Slow-loop eval & versions (${versions.length})` },
-            ] as Array<{ id: MemoryTab; label: string }>
-          ).map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              onClick={() => setActiveTab(tab.id)}
-              className={`rounded-full px-3.5 py-1 text-xs font-medium transition-colors ${
-                activeTab === tab.id
-                  ? 'bg-[var(--surface-segment-active)] text-[var(--text-1)] shadow-[var(--glass-shadow-segment)]'
-                  : 'text-[var(--text-2)] hover:text-[var(--text-1)]'
-              }`}
-            >
-              {tab.label}
-            </button>
-          ))}
-        </div>
+      {/* Sub-navigation tabs */}
+      <div className="flex items-center gap-1 border-b border-[#2A2D34] bg-[#18191C] px-5 pt-2">
+        {(
+          [
+            { id: 'lessons', label: `Verified Lessons & ADRs (${lessons.length + entries.length})` },
+            { id: 'preferences', label: `User Preferences (${preferences.length})` },
+            { id: 'learning', label: `Slow-Loop Eval & Versions (${versions.length})` },
+          ] as Array<{ id: MemoryTab; label: string }>
+        ).map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            onClick={() => setActiveTab(tab.id)}
+            className={`border-b-2 px-3 py-2 text-xs font-medium transition ${
+              activeTab === tab.id
+                ? 'border-[#3B82F6] text-[#F4F4F5]'
+                : 'border-transparent text-[#8A8F98] hover:text-[#D4D4D8]'
+            }`}
+          >
+            {tab.label}
+          </button>
+        ))}
       </div>
 
-      <div className="flex-1 overflow-y-auto p-3">
+      <div className="flex-1 overflow-y-auto p-5">
         {statusError && (
-          <div className="mb-3 rounded-[16px] border border-[var(--lime-border)] bg-[var(--lime-soft)] px-3.5 py-2 text-xs text-[var(--lime)]">
+          <div className="mb-4 rounded border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs text-amber-300">
             {statusError}
           </div>
         )}
 
         {activeTab === 'lessons' && (
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-            <SurfaceCard glass title="Record engineering memory" badge={<MaturityBadge level="live" compact />}>
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <SurfaceCard title="Record Engineering Memory" badge={<MaturityBadge level="live" compact />}>
               <form onSubmit={handleAddMemory} className="space-y-3">
                 <div>
-                  <label className="lg-section-label mb-1 block">Category</label>
+                  <label className="mb-1 block text-[11px] text-[#8A8F98]">Category</label>
                   <select
                     value={category}
                     onChange={(e) => setCategory(e.target.value as MemoryEntry['category'])}
-                    className="w-full rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3 py-1.5 text-xs text-[var(--text-1)] outline-none"
+                    className="w-full rounded border border-[#2E323B] bg-[#141518] px-2.5 py-1.5 text-xs text-[#E4E4E7] outline-none"
                   >
-                    <option value="architecture">Architecture decision (ADR)</option>
-                    <option value="convention">Coding convention</option>
-                    <option value="constraint">Hard system constraint</option>
-                    <option value="postmortem">Incident / lesson learned</option>
+                    <option value="architecture">Architecture Decision (ADR)</option>
+                    <option value="convention">Coding Convention</option>
+                    <option value="constraint">Hard System Constraint</option>
+                    <option value="postmortem">Incident / Lesson Learned</option>
                   </select>
                 </div>
                 <div>
-                  <label className="lg-section-label mb-1 block">Symptom / title</label>
+                  <label className="mb-1 block text-[11px] text-[#8A8F98]">Symptom / Title</label>
                   <input
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
                     placeholder="e.g., Electron IPC path boundary check"
-                    className="w-full rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3.5 py-1.5 text-xs text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none focus:border-[var(--cobalt-text)]"
+                    className="w-full rounded border border-[#2E323B] bg-[#141518] px-2.5 py-1.5 text-xs text-[#E4E4E7] outline-none focus:border-[#3B82F6]"
                   />
                 </div>
                 <div>
-                  <label className="lg-section-label mb-1 block">Root cause &amp; rule</label>
+                  <label className="mb-1 block text-[11px] text-[#8A8F98]">Root Cause &amp; Rule</label>
                   <textarea
                     rows={4}
                     value={content}
                     onChange={(e) => setContent(e.target.value)}
                     placeholder="Why this decision exists and what invariants it enforces..."
-                    className="w-full resize-none rounded-[16px] border border-[var(--glass-border)] bg-[var(--bg-deep)] p-3 text-xs text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none focus:border-[var(--cobalt-text)]"
+                    className="w-full resize-none rounded border border-[#2E323B] bg-[#141518] p-2.5 text-xs text-[#E4E4E7] outline-none focus:border-[#3B82F6]"
                   />
                 </div>
                 <button
                   type="submit"
-                  className="lg-btn-cobalt inline-flex items-center gap-1.5 px-4 py-1.5 text-xs"
+                  className="inline-flex items-center gap-1.5 rounded bg-[#2563EB] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1D4ED8]"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Commit to memory
+                  Commit to Memory
                 </button>
               </form>
             </SurfaceCard>
 
-            <div className="space-y-3 lg:col-span-2">
+            <div className="space-y-4 lg:col-span-2">
               <SurfaceCard
-                glass
-                title={`Memory ledger (${filteredLessons.length} engine · ${filteredLocal.length} local)`}
-                badge={<Database className="h-4 w-4 text-[var(--cobalt-text)]" />}
+                title={`Memory Ledger (${filteredLessons.length} Engine · ${filteredLocal.length} Local)`}
+                badge={<Database className="h-4 w-4 text-[#3B82F6]" />}
               >
-                <div className="mb-3 flex items-center gap-2 rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3 py-1.5">
-                  <Search className="h-3.5 w-3.5 text-[var(--text-3)]" />
+                <div className="mb-3 flex items-center gap-2 rounded border border-[#2E323B] bg-[#141518] px-2.5 py-1.5">
+                  <Search className="h-3.5 w-3.5 text-[#7D838D]" />
                   <input
                     value={query}
                     onChange={(e) => setQuery(e.target.value)}
                     placeholder="Filter verified lessons, prevention rules, and ADRs..."
-                    className="w-full bg-transparent text-xs text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none"
+                    className="w-full bg-transparent text-xs text-[#E4E4E7] placeholder-[#6B7280] outline-none"
                   />
                 </div>
 
@@ -317,32 +314,32 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
                   {filteredLessons.map((lesson) => (
                     <div
                       key={lesson.lesson_id}
-                      className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3.5"
+                      className="rounded border border-[#2A2D34] bg-[#18191C] p-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
                           <div className="flex items-center gap-1.5">
-                            <span className="rounded-full border border-[var(--cobalt-border)] bg-[var(--cobalt-soft)] px-2 py-0.5 font-mono text-[10px] text-[var(--cobalt-text)]">
+                            <span className="rounded bg-[#3B82F6]/15 px-1.5 py-0.5 font-mono text-[9.5px] text-[#93C5FD] uppercase">
                               {lesson.component}
                             </span>
                             <span
-                              className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+                              className={`rounded px-1.5 py-0.5 font-mono text-[9.5px] uppercase ${
                                 lesson.review_status === 'accepted'
-                                  ? 'border border-[var(--lime-border)] bg-[var(--lime-soft)] text-[var(--lime)]'
-                                  : 'bg-[var(--surface-secondary)] text-[var(--text-2)]'
+                                  ? 'bg-emerald-500/15 text-emerald-300'
+                                  : 'bg-[#25272D] text-[#8A8F98]'
                               }`}
                             >
                               {lesson.review_status}
                             </span>
-                            <span className="font-mono text-[10.5px] text-[var(--text-3)]">
+                            <span className="font-mono text-[10px] text-[#6B7280]">
                               conf {Math.round(lesson.confidence * 100)}%
                             </span>
                           </div>
-                          <div className="mt-1.5 text-xs font-semibold text-[var(--text-1)]">
+                          <div className="mt-1 text-xs font-semibold text-[#E4E4E7]">
                             {lesson.failure_symptom}
                           </div>
                         </div>
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1">
                           {lesson.review_status === 'draft' && (
                             <button
                               type="button"
@@ -350,7 +347,7 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
                                 await engineClient.acceptLesson(lesson.lesson_id, true);
                                 await loadBackendData();
                               }}
-                              className="rounded-full border border-[var(--lime-border)] bg-[var(--lime-soft)] px-2.5 py-0.5 text-[10.5px] font-medium text-[var(--lime)]"
+                              className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 text-[10px] text-emerald-300 hover:bg-emerald-500/20"
                             >
                               Accept
                             </button>
@@ -361,25 +358,24 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
                               await engineClient.toggleLesson(lesson.lesson_id, !lesson.enabled);
                               await loadBackendData();
                             }}
-                            className="lg-btn-secondary px-2.5 py-0.5 text-[10.5px]"
+                            className="rounded border border-[#2E323B] px-2 py-0.5 text-[10px] text-[#9CA3AF] hover:text-white"
                           >
                             {lesson.enabled ? 'Disable' : 'Enable'}
                           </button>
                           <button
                             type="button"
-                            aria-label={`Delete lesson ${lesson.failure_symptom}`}
                             onClick={async () => {
                               await engineClient.deleteLesson(lesson.lesson_id);
                               await loadBackendData();
                             }}
-                            className="rounded-full p-1 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+                            className="rounded p-1 text-[#7D838D] hover:bg-rose-500/20 hover:text-rose-300"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         </div>
                       </div>
-                      <p className="mt-1.5 text-xs text-[var(--text-2)]">{lesson.prevention_rule}</p>
-                      <div className="mt-1.5 font-mono text-[10.5px] text-[var(--text-3)]">
+                      <p className="mt-1.5 text-xs text-[#B4B8C0]">{lesson.prevention_rule}</p>
+                      <div className="mt-1.5 font-mono text-[10px] text-[#6B7280]">
                         Enforcement: {lesson.enforcement_mechanism} · Scope: {lesson.applicability_scope}
                       </div>
                     </div>
@@ -388,37 +384,36 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
                   {filteredLocal.map((item) => (
                     <div
                       key={item.id}
-                      className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3.5"
+                      className="rounded border border-[#2A2D34] bg-[#18191C] p-3"
                     >
                       <div className="flex items-start justify-between gap-2">
                         <div>
-                          <span className="rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 font-mono text-[10px] text-[var(--text-2)]">
+                          <span className="rounded bg-[#25272D] px-1.5 py-0.5 font-mono text-[9.5px] text-[#9CA3AF] uppercase">
                             local · {item.category}
                           </span>
-                          <div className="mt-1.5 text-xs font-semibold text-[var(--text-1)]">
+                          <div className="mt-1 text-xs font-semibold text-[#E4E4E7]">
                             {item.title}
                           </div>
                         </div>
                         <button
                           type="button"
-                          aria-label={`Delete memory ${item.title}`}
                           onClick={() => persistLocal(entries.filter((e) => e.id !== item.id))}
-                          className="rounded-full p-1 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+                          className="rounded p-1 text-[#7D838D] hover:bg-rose-500/20 hover:text-rose-300"
                         >
                           <Trash2 className="h-3.5 w-3.5" />
                         </button>
                       </div>
-                      <p className="mt-1.5 whitespace-pre-wrap text-xs text-[var(--text-2)]">
+                      <p className="mt-1.5 whitespace-pre-wrap text-xs text-[#B4B8C0]">
                         {item.content}
                       </p>
-                      <div className="mt-2 font-mono text-[10.5px] text-[var(--text-3)]">
+                      <div className="mt-2 font-mono text-[10px] text-[#6B7280]">
                         Recorded {item.createdAt}
                       </div>
                     </div>
                   ))}
 
                   {filteredLessons.length === 0 && filteredLocal.length === 0 && (
-                    <div className="py-6 text-center text-xs text-[var(--text-3)]">
+                    <div className="py-6 text-center text-xs text-[#6B7280]">
                       No engineering memory entries recorded yet.
                     </div>
                   )}
@@ -429,62 +424,61 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
         )}
 
         {activeTab === 'preferences' && (
-          <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
             <SurfaceCard
-              glass
-              title="Add preference (firewall protected)"
-              badge={<Sliders className="h-4 w-4 text-[var(--cobalt-text)]" />}
+              title="Add Preference (Firewall Protected)"
+              badge={<Sliders className="h-4 w-4 text-[#3B82F6]" />}
             >
               <form onSubmit={handleAddPreference} className="space-y-3">
                 <div>
-                  <label className="lg-section-label mb-1 block">Tier / scope</label>
+                  <label className="mb-1 block text-[11px] text-[#8A8F98]">Tier / Scope</label>
                   <select
                     value={prefScope}
                     onChange={(e) => setPrefScope(e.target.value as UserPreferenceRecord['scope'])}
-                    className="w-full rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3 py-1.5 text-xs text-[var(--text-1)] outline-none"
+                    className="w-full rounded border border-[#2E323B] bg-[#141518] px-2.5 py-1.5 text-xs text-[#E4E4E7] outline-none"
                   >
-                    <option value="explicit_permanent">Explicit permanent</option>
-                    <option value="confirmed_recurring">Confirmed recurring</option>
-                    <option value="context_specific">Project / context specific</option>
-                    <option value="temporary_session">Temporary session only</option>
+                    <option value="explicit_permanent">Explicit Permanent</option>
+                    <option value="confirmed_recurring">Confirmed Recurring</option>
+                    <option value="context_specific">Project / Context Specific</option>
+                    <option value="temporary_session">Temporary Session Only</option>
                   </select>
                 </div>
                 <div>
-                  <label className="lg-section-label mb-1 block">Preference key</label>
+                  <label className="mb-1 block text-[11px] text-[#8A8F98]">Preference Key</label>
                   <input
                     value={prefKey}
                     onChange={(e) => setPrefKey(e.target.value)}
                     placeholder="e.g., explanation_depth, code_style"
-                    className="w-full rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3.5 py-1.5 text-xs text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none"
+                    className="w-full rounded border border-[#2E323B] bg-[#141518] px-2.5 py-1.5 text-xs text-[#E4E4E7] outline-none"
                   />
                 </div>
                 <div>
-                  <label className="lg-section-label mb-1 block">Value</label>
+                  <label className="mb-1 block text-[11px] text-[#8A8F98]">Value</label>
                   <input
                     value={prefValue}
                     onChange={(e) => setPrefValue(e.target.value)}
                     placeholder="e.g., concise bullets, strict TypeScript"
-                    className="w-full rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3.5 py-1.5 text-xs text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none"
+                    className="w-full rounded border border-[#2E323B] bg-[#141518] px-2.5 py-1.5 text-xs text-[#E4E4E7] outline-none"
                   />
                 </div>
-                <p className="text-[11px] text-[var(--text-3)]">
+                <p className="text-[11px] text-[#7D838D]">
                   Preferences never override verification, security, or human approval gates.
                 </p>
                 <button
                   type="submit"
                   disabled={!backendOnline}
-                  className="lg-btn-cobalt inline-flex items-center gap-1.5 px-4 py-1.5 text-xs disabled:opacity-40"
+                  className="inline-flex items-center gap-1.5 rounded bg-[#2563EB] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1D4ED8] disabled:opacity-40"
                 >
                   <Plus className="h-3.5 w-3.5" />
-                  Save preference
+                  Save Preference
                 </button>
               </form>
             </SurfaceCard>
 
-            <div className="space-y-3 lg:col-span-2">
-              <SurfaceCard glass title={`Active preferences (${preferences.length})`}>
+            <div className="space-y-4 lg:col-span-2">
+              <SurfaceCard title={`Active Preferences (${preferences.length})`}>
                 {preferences.length === 0 ? (
-                  <div className="py-6 text-center text-xs text-[var(--text-3)]">
+                  <div className="py-6 text-center text-xs text-[#6B7280]">
                     No user preferences stored. Add one or confirm recurring patterns below.
                   </div>
                 ) : (
@@ -492,18 +486,18 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
                     {preferences.map((p) => (
                       <div
                         key={p.preference_id}
-                        className="flex items-center justify-between gap-2 rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs"
+                        className="flex items-center justify-between gap-2 rounded border border-[#2A2D34] bg-[#18191C] px-3 py-2 text-xs"
                       >
                         <div>
                           <div className="flex items-center gap-2">
-                            <span className="font-mono font-semibold text-[var(--text-1)]">
+                            <span className="font-mono font-medium text-[#E4E4E7]">
                               {p.preference_key}
                             </span>
-                            <span className="rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 font-mono text-[10px] text-[var(--cobalt-text)]">
+                            <span className="rounded bg-[#25272D] px-1.5 py-0.5 font-mono text-[10px] text-[#93C5FD]">
                               {p.scope}
                             </span>
                           </div>
-                          <div className="mt-0.5 text-[var(--text-2)]">{p.preference_value}</div>
+                          <div className="mt-0.5 text-[#B4B8C0]">{p.preference_value}</div>
                         </div>
                         <div className="flex items-center gap-1.5">
                           <button
@@ -512,18 +506,17 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
                               await engineClient.togglePreference(p.preference_id, !p.enabled);
                               await loadBackendData();
                             }}
-                            className="lg-btn-secondary px-2.5 py-0.5 text-[10.5px]"
+                            className="rounded border border-[#2E323B] px-2 py-0.5 text-[10.5px] text-[#9CA3AF] hover:text-white"
                           >
                             {p.enabled ? 'Enabled' : 'Disabled'}
                           </button>
                           <button
                             type="button"
-                            aria-label={`Delete preference ${p.preference_key}`}
                             onClick={async () => {
                               await engineClient.deletePreference(p.preference_id);
                               await loadBackendData();
                             }}
-                            className="rounded-full p-1 text-[var(--text-2)] hover:bg-[var(--surface-hover)] hover:text-[var(--text-1)]"
+                            className="rounded p-1 text-[#7D838D] hover:text-rose-300"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
@@ -535,15 +528,15 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
               </SurfaceCard>
 
               {pendingConfirmations.length > 0 && (
-                <SurfaceCard glass title={`Pending recurring confirmations (${pendingConfirmations.length})`}>
-                  <div className="space-y-2 text-xs text-[var(--text-2)]">
+                <SurfaceCard title={`Pending Recurring Confirmations (${pendingConfirmations.length})`}>
+                  <div className="space-y-2 text-xs text-[#B4B8C0]">
                     {pendingConfirmations.map((c) => (
                       <div
                         key={c.preference_id}
-                        className="flex items-center justify-between rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-2"
+                        className="flex items-center justify-between rounded border border-[#2A2D34] bg-[#18191C] px-3 py-2"
                       >
                         <span>
-                          <strong className="font-mono text-[var(--text-1)]">{c.preference_key}</strong>: {c.preference_value} (seen{' '}
+                          <strong className="font-mono">{c.preference_key}</strong>: {c.preference_value} (seen{' '}
                           {c.occurrence_count}x)
                         </span>
                         <button
@@ -557,9 +550,9 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
                             });
                             await loadBackendData();
                           }}
-                          className="lg-btn-cobalt px-3 py-1 text-[11px]"
+                          className="rounded bg-[#2563EB] px-2 py-1 text-[11px] text-white hover:bg-[#1D4ED8]"
                         >
-                          Confirm recurring
+                          Confirm Recurring
                         </button>
                       </div>
                     ))}
@@ -571,14 +564,13 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
         )}
 
         {activeTab === 'learning' && (
-          <div className="space-y-3">
+          <div className="space-y-4">
             <SurfaceCard
-              glass
-              title="Slow-loop learning & independent generator/critic evaluation"
-              badge={<Activity className="h-4 w-4 text-[var(--cobalt-text)]" />}
+              title="Slow-Loop Learning & Independent Generator/Critic Evaluation"
+              badge={<Activity className="h-4 w-4 text-[#3B82F6]" />}
             >
               <div className="flex flex-wrap items-center justify-between gap-3">
-                <p className="text-xs text-[var(--text-2)]">
+                <p className="text-xs text-[#9CA3AF]">
                   Analyzes completed Truth Engine episodes, scores Generator vs Discriminator separately,
                   and gates candidate prompt/policy updates against benchmark quality.
                 </p>
@@ -586,35 +578,35 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
                   type="button"
                   disabled={!backendOnline || loading}
                   onClick={handleRunSlowLoop}
-                  className="lg-btn-cobalt px-4 py-1.5 text-xs disabled:opacity-40"
+                  className="rounded bg-[#2563EB] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1D4ED8] disabled:opacity-40"
                 >
-                  Run slow-loop evaluation
+                  Run Slow-Loop Evaluation
                 </button>
               </div>
 
               {evalReport && (
                 <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-                  <div className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3.5">
-                    <div className="lg-section-label">Episodes analyzed</div>
-                    <div className="lg-stat-number mt-1 font-mono text-[24px] text-[var(--text-1)]">
+                  <div className="rounded border border-[#2A2D34] bg-[#18191C] p-3">
+                    <div className="text-[11px] text-[#8A8F98]">Episodes Analyzed</div>
+                    <div className="mt-1 font-mono text-lg text-[#E4E4E7]">
                       {evalReport.episodes_analyzed}
                     </div>
                   </div>
-                  <div className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3.5">
-                    <div className="lg-section-label">Generator verified rate</div>
-                    <div className="lg-stat-number mt-1 font-mono text-[24px] text-[var(--lime)]">
+                  <div className="rounded border border-[#2A2D34] bg-[#18191C] p-3">
+                    <div className="text-[11px] text-[#8A8F98]">Generator Verified Rate</div>
+                    <div className="mt-1 font-mono text-lg text-emerald-300">
                       {Math.round(evalReport.generator_verified_rate * 100)}%
                     </div>
                   </div>
-                  <div className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3.5">
-                    <div className="lg-section-label">Critic true positive rate</div>
-                    <div className="lg-stat-number mt-1 font-mono text-[24px] text-[var(--cobalt-text)]">
+                  <div className="rounded border border-[#2A2D34] bg-[#18191C] p-3">
+                    <div className="text-[11px] text-[#8A8F98]">Critic True Positive Rate</div>
+                    <div className="mt-1 font-mono text-lg text-[#93C5FD]">
                       {Math.round(evalReport.critic_true_positive_rate * 100)}%
                     </div>
                   </div>
-                  <div className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3.5">
-                    <div className="lg-section-label">Critic missed defects</div>
-                    <div className="lg-stat-number mt-1 font-mono text-[24px] text-[var(--text-1)]">
+                  <div className="rounded border border-[#2A2D34] bg-[#18191C] p-3">
+                    <div className="text-[11px] text-[#8A8F98]">Critic Missed Defects</div>
+                    <div className="mt-1 font-mono text-lg text-amber-300">
                       {evalReport.critic_missed_defects}
                     </div>
                   </div>
@@ -622,36 +614,36 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
               )}
             </SurfaceCard>
 
-            <SurfaceCard glass title={`Versioned prompts & policies (${versions.length})`}>
+            <SurfaceCard title={`Versioned Prompts & Policies (${versions.length})`}>
               <div className="space-y-2">
                 {versions.map((v) => (
                   <div
                     key={v.version_id}
-                    className="flex flex-wrap items-center justify-between gap-2 rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3.5 py-2.5 text-xs"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded border border-[#2A2D34] bg-[#18191C] px-3 py-2 text-xs"
                   >
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="font-mono font-semibold text-[var(--text-1)]">
+                        <span className="font-mono font-medium text-[#E4E4E7]">
                           {v.component} @ {v.semantic_version}
                         </span>
                         <span
-                          className={`rounded-full px-2 py-0.5 font-mono text-[10px] ${
+                          className={`rounded px-1.5 py-0.5 font-mono text-[10px] uppercase ${
                             v.status === 'active'
-                              ? 'border border-[var(--lime-border)] bg-[var(--lime-soft)] text-[var(--lime)]'
+                              ? 'bg-emerald-500/15 text-emerald-300'
                               : v.status === 'rolled_back'
-                                ? 'border border-[var(--cobalt-border)] bg-[var(--cobalt-soft)] text-[var(--cobalt-text)]'
-                                : 'bg-[var(--surface-secondary)] text-[var(--text-2)]'
+                                ? 'bg-amber-500/15 text-amber-300'
+                                : 'bg-[#25272D] text-[#8A8F98]'
                           }`}
                         >
                           {v.status}
                         </span>
                         {v.benchmark_score !== null && (
-                          <span className="font-mono text-[10.5px] text-[var(--text-2)]">
+                          <span className="font-mono text-[10px] text-[#8A8F98]">
                             score {Math.round(v.benchmark_score * 100)}%
                           </span>
                         )}
                       </div>
-                      <div className="mt-1 truncate font-mono text-[11px] text-[var(--text-3)]">
+                      <div className="mt-0.5 truncate font-mono text-[10.5px] text-[#7D838D]">
                         {v.content.slice(0, 100)}
                       </div>
                     </div>
@@ -669,7 +661,7 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
                               );
                             }
                           }}
-                          className="lg-btn-cobalt px-3 py-1 text-[11px]"
+                          className="rounded bg-[#2563EB] px-2 py-1 text-[10.5px] text-white hover:bg-[#1D4ED8]"
                         >
                           Deploy
                         </button>
@@ -681,10 +673,10 @@ export const MemoryCenterSection: React.FC<{ workspacePath: string }> = ({ works
                             await engineClient.rollbackVersion(v.version_id);
                             await loadBackendData();
                           }}
-                          className="lg-btn-secondary inline-flex items-center gap-1 px-3 py-1 text-[11px]"
+                          className="inline-flex items-center gap-1 rounded border border-[#2E323B] px-2 py-1 text-[10.5px] text-[#9CA3AF] hover:text-amber-300"
                         >
                           <RotateCcw className="h-3 w-3" />
-                          Restore version
+                          Restore Version
                         </button>
                       )}
                     </div>

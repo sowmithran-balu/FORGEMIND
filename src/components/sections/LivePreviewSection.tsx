@@ -181,33 +181,33 @@ export const LivePreviewSection: React.FC<LivePreviewSectionProps> = ({
   };
 
   return (
-    <div className="flex h-full flex-col space-y-3 overflow-y-auto rounded-[20px] p-3 text-[var(--text-1)]">
+    <div className="flex h-full flex-col overflow-y-auto bg-[#1F1F1F] p-5 text-[#CCCCCC]">
       <SectionHeader
-        title="Live app preview, projects & artifacts"
+        title="Live App Preview, Projects & Artifacts"
         subtitle={`Active workspace: ${workspaceName} (${workspacePath || '/preview'})`}
         maturity="live"
       />
 
       {statusMessage && (
-        <div className="lg-glass-2 rounded-[16px] px-4 py-2 text-xs text-[var(--text-1)]">
+        <div className="mt-3 rounded border border-[#2E323B] bg-[#16171A] px-3 py-2 text-xs text-[#E4E4E7]">
           {statusMessage}
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
         {/* Project Switcher & Scaffolder */}
-        <SurfaceCard glass title="Projects & scaffolding" badge={<span className="text-[11px] text-[var(--text-2)]">SQLite / Postgres</span>}>
+        <SurfaceCard title="Projects & Scaffolding" badge={<span className="text-[10px] text-[#8A8F98]">SQLite / Postgres</span>}>
           <form onSubmit={handleCreateProject} className="mb-3 flex gap-2">
             <input
               value={newProjectName}
               onChange={(e) => setNewProjectName(e.target.value)}
               placeholder="New project name (e.g. portfolio-site)..."
-              className="flex-1 rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3.5 py-1.5 text-xs text-[var(--text-1)] placeholder:text-[var(--text-3)] outline-none focus:border-[var(--cobalt-text)]"
+              className="flex-1 rounded border border-[#2E323B] bg-[#141518] px-2.5 py-1.5 text-xs text-[#E4E4E7] outline-none focus:border-[#3B82F6]"
             />
             <button
               type="submit"
               disabled={busy || !newProjectName.trim()}
-              className="lg-btn-cobalt inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded bg-[#2563EB] px-3 py-1.5 text-xs font-medium text-white hover:bg-[#1D4ED8] disabled:opacity-50"
             >
               <FolderPlus className="h-3.5 w-3.5" />
               Scaffold React+TW
@@ -218,16 +218,16 @@ export const LivePreviewSection: React.FC<LivePreviewSectionProps> = ({
             {projects.map((p) => (
               <div
                 key={p.id}
-                className="flex items-center justify-between rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3 py-2 text-xs"
+                className="flex items-center justify-between rounded border border-[#2A2D34] bg-[#16171A] px-2.5 py-1.5 text-xs"
               >
                 <div className="min-w-0">
-                  <div className="font-semibold text-[var(--text-1)]">
+                  <div className="font-medium text-[#E4E4E7]">
                     {p.name}{' '}
-                    <span className="ml-1 rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 font-mono text-[10.5px] text-[var(--cobalt-text)]">
+                    <span className="ml-1 rounded bg-[#25272D] px-1.5 py-0.5 font-mono text-[10px] text-[#9CA3AF]">
                       {p.framework}
                     </span>
                   </div>
-                  <div className="truncate font-mono text-[10.5px] text-[var(--text-2)]">{p.root_path}</div>
+                  <div className="truncate font-mono text-[10.5px] text-[#8A8F98]">{p.root_path}</div>
                 </div>
                 <button
                   type="button"
@@ -236,10 +236,10 @@ export const LivePreviewSection: React.FC<LivePreviewSectionProps> = ({
                     onSwitchWorkspace(res.project.root_path, res.project.name);
                     await loadAll();
                   }}
-                  className={`ml-2 shrink-0 rounded-full px-3 py-1 text-[11px] font-medium ${
+                  className={`ml-2 shrink-0 rounded px-2 py-1 text-[11px] ${
                     p.is_active
-                      ? 'border border-[var(--lime-border)] bg-[var(--lime-soft)] text-[var(--lime)]'
-                      : 'lg-btn-secondary'
+                      ? 'bg-emerald-950/60 text-emerald-300 border border-emerald-700/40'
+                      : 'border border-[#2E323B] text-[#D4D4D8] hover:bg-[#23252C]'
                   }`}
                 >
                   {p.is_active ? 'Active' : 'Activate'}
@@ -250,22 +250,22 @@ export const LivePreviewSection: React.FC<LivePreviewSectionProps> = ({
         </SurfaceCard>
 
         {/* Managed Dev Servers & Playwright Verify */}
-        <SurfaceCard glass title="Dev server & Playwright verification" badge={<span className="text-[11px] text-[var(--lime)]">Chromium</span>}>
-          <div className="mb-3 flex flex-wrap items-center gap-2">
+        <SurfaceCard title="Dev Server & Playwright Verification" badge={<span className="text-[10px] text-emerald-400">Chromium</span>}>
+          <div className="flex flex-wrap items-center gap-2 mb-3">
             <button
               type="button"
               disabled={busy}
               onClick={handleStartServer}
-              className="lg-btn-lime inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded bg-emerald-700 px-3 py-1.5 text-xs font-medium text-white hover:bg-emerald-600 disabled:opacity-50"
             >
               <Play className="h-3.5 w-3.5" />
-              Start dev server
+              Start Dev Server
             </button>
             <button
               type="button"
               disabled={busy || !previewUrl}
               onClick={handleVerifyBrowser}
-              className="lg-btn-cobalt inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs disabled:opacity-50"
+              className="inline-flex items-center gap-1 rounded border border-[#2E323B] bg-[#18191C] px-3 py-1.5 text-xs text-[#E4E4E7] hover:bg-[#23252C] disabled:opacity-50"
             >
               <Camera className="h-3.5 w-3.5" />
               Verify in Chromium
@@ -273,26 +273,26 @@ export const LivePreviewSection: React.FC<LivePreviewSectionProps> = ({
             <button
               type="button"
               onClick={loadAll}
-              className="lg-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs"
+              className="inline-flex items-center gap-1 rounded border border-[#2E323B] px-2.5 py-1.5 text-xs text-[#9CA3AF] hover:text-white"
             >
               <RefreshCw className="h-3.5 w-3.5" />
               Refresh
             </button>
           </div>
 
-          <div className="mb-2 flex gap-2">
+          <div className="flex gap-2 mb-2">
             <input
               value={previewUrl}
               onChange={(e) => setPreviewUrl(e.target.value)}
               placeholder="http://127.0.0.1:5180"
-              className="flex-1 rounded-full border border-[var(--glass-border)] bg-[var(--bg-deep)] px-3.5 py-1.5 font-mono text-xs text-[var(--text-1)] outline-none focus:border-[var(--cobalt-text)]"
+              className="flex-1 rounded border border-[#2E323B] bg-[#141518] px-2.5 py-1 font-mono text-xs text-[#E4E4E7] outline-none"
             />
             {previewUrl && (
               <a
                 href={previewUrl}
                 target="_blank"
                 rel="noreferrer"
-                className="lg-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 text-xs text-[var(--cobalt-text)]"
+                className="inline-flex items-center gap-1 rounded border border-[#2E323B] px-2.5 py-1 text-xs text-[#3B82F6] hover:bg-[#23252C]"
               >
                 <ExternalLink className="h-3.5 w-3.5" />
                 Open
@@ -301,20 +301,20 @@ export const LivePreviewSection: React.FC<LivePreviewSectionProps> = ({
           </div>
 
           {servers.length > 0 && (
-            <div className="mb-2 space-y-1.5">
+            <div className="space-y-1 mb-2">
               {servers.map((s) => (
                 <div
                   key={s.server_id}
-                  className="flex items-center justify-between rounded-[14px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] px-3 py-1.5 text-[11px]"
+                  className="flex items-center justify-between rounded border border-[#2A2D34] bg-[#141518] px-2.5 py-1 text-[11px]"
                 >
-                  <span className="font-mono text-[var(--text-1)]">
+                  <span className="font-mono text-[#D4D4D8]">
                     {s.url} ({s.status})
                   </span>
-                  <div className="flex gap-2">
+                  <div className="flex gap-1.5">
                     <button
                       type="button"
                       onClick={() => setPreviewUrl(s.url)}
-                      className="text-[var(--cobalt-text)] hover:underline"
+                      className="text-[#3B82F6] hover:underline"
                     >
                       Preview
                     </button>
@@ -324,7 +324,7 @@ export const LivePreviewSection: React.FC<LivePreviewSectionProps> = ({
                         await engineClient.stopServer(s.server_id);
                         await loadAll();
                       }}
-                      className="inline-flex items-center gap-0.5 text-[var(--text-2)] hover:text-[var(--text-1)]"
+                      className="inline-flex items-center gap-0.5 text-rose-400 hover:underline"
                     >
                       <Square className="h-3 w-3" /> Stop
                     </button>
@@ -335,21 +335,21 @@ export const LivePreviewSection: React.FC<LivePreviewSectionProps> = ({
           )}
 
           {browserCheck && (
-            <div className="space-y-1 rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3 text-xs">
-              <div className="flex items-center gap-1.5 font-semibold">
+            <div className="rounded border border-[#2A2D34] bg-[#141518] p-2.5 text-xs space-y-1">
+              <div className="flex items-center gap-1.5 font-medium">
                 {browserCheck.passed ? (
-                  <CheckCircle2 className="h-4 w-4 text-[var(--lime)]" />
+                  <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                 ) : (
-                  <XCircle className="h-4 w-4 text-[var(--cobalt-text)]" />
+                  <XCircle className="h-4 w-4 text-rose-400" />
                 )}
                 <span>
-                  {browserCheck.passed ? 'Render verified' : 'Render failed'} — {browserCheck.title || browserCheck.url}
+                  {browserCheck.passed ? 'Render Verified' : 'Render Failed'} — {browserCheck.title || browserCheck.url}
                 </span>
               </div>
-              <div className="text-[11px] text-[var(--text-2)]">
+              <div className="text-[11px] text-[#8A8F98]">
                 Root DOM: {browserCheck.root_html_len} chars | Visible text: {browserCheck.visible_text_len} chars | Console errors: {browserCheck.console_errors.length}
               </div>
-              {browserCheck.error && <div className="text-[var(--lime)]">{browserCheck.error}</div>}
+              {browserCheck.error && <div className="text-rose-300">{browserCheck.error}</div>}
             </div>
           )}
         </SurfaceCard>
@@ -357,55 +357,55 @@ export const LivePreviewSection: React.FC<LivePreviewSectionProps> = ({
 
       {/* Live Preview Iframe */}
       {previewUrl && (
-        <div className="lg-glass-2 overflow-hidden rounded-[20px]">
-          <div className="flex items-center justify-between border-b border-[var(--glass-border-subtle)] px-4 py-2 text-xs text-[var(--text-2)]">
+        <div className="mt-4 overflow-hidden rounded border border-[#2B2B2B] bg-[#111215]">
+          <div className="flex items-center justify-between border-b border-[#2B2B2B] px-3 py-1.5 text-xs text-[#9CA3AF]">
             <span className="inline-flex items-center gap-1.5">
-              <Globe className="h-3.5 w-3.5 text-[var(--cobalt-text)]" />
-              Live preview: <span className="font-mono text-[var(--text-1)]">{previewUrl}</span>
+              <Globe className="h-3.5 w-3.5 text-[#3B82F6]" />
+              Live Preview: <span className="font-mono text-[#E4E4E7]">{previewUrl}</span>
             </span>
           </div>
           <iframe
             src={previewUrl}
-            title="FORGEMIND Live App Preview"
+            title="ForgeX Live App Preview"
             className="h-[360px] w-full bg-white"
           />
         </div>
       )}
 
       {/* Agent Sessions & Artifacts */}
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-        <SurfaceCard glass title="Persisted agent sessions" badge={<span className="text-[11px] text-[var(--text-2)]">12-state LangGraph</span>}>
+      <div className="mt-4 grid grid-cols-1 gap-4 lg:grid-cols-2">
+        <SurfaceCard title="Persisted Agent Sessions" badge={<span className="text-[10px] text-[#8A8F98]">12-State LangGraph</span>}>
           {sessions.length === 0 ? (
-            <div className="text-xs text-[var(--text-3)]">No persisted harness sessions yet.</div>
+            <div className="text-xs text-[#8A8F98]">No persisted harness sessions yet.</div>
           ) : (
-            <div className="max-h-64 space-y-1.5 overflow-y-auto">
+            <div className="space-y-1.5 max-h-64 overflow-y-auto">
               {sessions.map((s) => (
                 <div
                   key={s.id}
                   onClick={() => handleOpenSession(s.id)}
-                  className="cursor-pointer rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-2.5 text-xs transition-colors hover:border-[var(--cobalt-border)] hover:bg-[var(--surface-hover)]"
+                  className="cursor-pointer rounded border border-[#2A2D34] bg-[#16171A] p-2 text-xs hover:border-[#3B82F6]"
                 >
                   <div className="flex items-center justify-between">
-                    <span className="font-mono text-[11px] text-[var(--cobalt-text)]">{s.id}</span>
-                    <span className="rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 font-mono text-[10.5px] text-[var(--text-1)]">
+                    <span className="font-mono text-[11px] text-[#3B82F6]">{s.id}</span>
+                    <span className="rounded bg-[#25272D] px-1.5 py-0.5 font-mono text-[10px] text-[#E4E4E7]">
                       {s.state}
                     </span>
                   </div>
-                  <div className="mt-1 truncate text-[var(--text-1)]">{s.goal}</div>
-                  {s.error && <div className="mt-1 text-[11px] text-[var(--lime)]">{s.error}</div>}
+                  <div className="mt-1 truncate text-[#E4E4E7]">{s.goal}</div>
+                  {s.error && <div className="mt-1 text-[11px] text-rose-300">{s.error}</div>}
                 </div>
               ))}
             </div>
           )}
 
           {selectedSessionDetail && (
-            <div className="mt-3 space-y-2 rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3 text-xs">
-              <div className="font-semibold text-[var(--text-1)]">Session detail</div>
+            <div className="mt-3 rounded border border-[#2E323B] bg-[#141518] p-2.5 text-xs space-y-2">
+              <div className="font-medium text-[#E4E4E7]">Session Detail</div>
               {((selectedSessionDetail.approvals as Array<Record<string, unknown>>) || [])
                 .filter((a) => a.status === 'pending')
                 .map((a) => (
-                  <div key={String(a.id)} className="rounded-[14px] border border-[var(--lime-border)] bg-[var(--lime-soft)] p-2.5">
-                    <div className="text-[var(--lime)]">{String(a.summary)}</div>
+                  <div key={String(a.id)} className="rounded border border-amber-700/40 bg-amber-950/30 p-2">
+                    <div className="text-amber-200">{String(a.summary)}</div>
                     <div className="mt-2 flex gap-2">
                       <button
                         type="button"
@@ -416,9 +416,9 @@ export const LivePreviewSection: React.FC<LivePreviewSectionProps> = ({
                             true
                           )
                         }
-                        className="lg-btn-cobalt px-3 py-1 text-[11px]"
+                        className="rounded bg-emerald-700 px-2.5 py-1 text-[11px] text-white"
                       >
-                        Approve &amp; execute
+                        Approve & Execute
                       </button>
                       <button
                         type="button"
@@ -429,14 +429,14 @@ export const LivePreviewSection: React.FC<LivePreviewSectionProps> = ({
                             false
                           )
                         }
-                        className="lg-btn-secondary px-3 py-1 text-[11px]"
+                        className="rounded bg-rose-800 px-2.5 py-1 text-[11px] text-white"
                       >
                         Reject
                       </button>
                     </div>
                   </div>
                 ))}
-              <div className="text-[11px] text-[var(--text-2)]">
+              <div className="text-[11px] text-[#9CA3AF]">
                 Steps: {((selectedSessionDetail.steps as unknown[]) || []).length} | Tool calls:{' '}
                 {((selectedSessionDetail.tool_executions as unknown[]) || []).length} | Handoffs:{' '}
                 {((selectedSessionDetail.handoffs as unknown[]) || []).length}
@@ -445,16 +445,16 @@ export const LivePreviewSection: React.FC<LivePreviewSectionProps> = ({
           )}
         </SurfaceCard>
 
-        <SurfaceCard glass title="Generated artifacts" badge={<span className="text-[11px] text-[var(--text-2)]">Plans, diffs &amp; PNGs</span>}>
+        <SurfaceCard title="Generated Artifacts" badge={<span className="text-[10px] text-[#8A8F98]">Plans, Diffs & PNGs</span>}>
           {artifacts.length === 0 ? (
-            <div className="text-xs text-[var(--text-3)]">No artifacts saved yet.</div>
+            <div className="text-xs text-[#8A8F98]">No artifacts saved yet.</div>
           ) : (
-            <div className="max-h-80 space-y-2 overflow-y-auto">
+            <div className="space-y-2 max-h-80 overflow-y-auto">
               {artifacts.map((a) => (
-                <div key={a.id} className="rounded-[16px] border border-[var(--glass-border-subtle)] bg-[var(--surface-subtle)] p-3 text-xs">
+                <div key={a.id} className="rounded border border-[#2A2D34] bg-[#16171A] p-2.5 text-xs">
                   <div className="flex items-center justify-between">
-                    <span className="font-semibold text-[var(--text-1)]">{a.title}</span>
-                    <span className="rounded-full bg-[var(--surface-secondary)] px-2 py-0.5 font-mono text-[10.5px] text-[var(--text-2)]">
+                    <span className="font-medium text-[#E4E4E7]">{a.title}</span>
+                    <span className="rounded bg-[#25272D] px-1.5 py-0.5 font-mono text-[10px] text-[#9CA3AF]">
                       {a.artifact_type}
                     </span>
                   </div>
@@ -462,10 +462,10 @@ export const LivePreviewSection: React.FC<LivePreviewSectionProps> = ({
                     <img
                       src={engineClient.artifactFileUrl(a.id)}
                       alt={a.title}
-                      className="mt-2 max-h-40 rounded-[14px] border border-[var(--glass-border)] object-contain"
+                      className="mt-2 max-h-40 rounded border border-[#2B2B2B] object-contain"
                     />
                   ) : (
-                    <pre className="mt-2 max-h-28 overflow-auto rounded-[14px] bg-[var(--bg-deep)] p-2.5 font-mono text-[10.5px] text-[var(--text-1)]">
+                    <pre className="mt-1.5 max-h-28 overflow-auto rounded bg-[#111215] p-2 font-mono text-[10.5px] text-[#B4B9C3]">
                       {a.content.slice(0, 600)}
                     </pre>
                   )}
